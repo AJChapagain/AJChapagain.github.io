@@ -2929,8 +2929,8 @@ body.adm{background:var(--bg)}
       '<div class="goat-stage" id="goat-stage"></div>' +
       '<p class="flip-caption" id="flip-cap">Tap the card to flip it &nbsp;<b>\u21bb</b></p>' +
 
-      '<div class="removed-note" id="removed-note" style="display:none"><h2>Your card has been removed by the Board for not meeting the requirements.</h2>' +
-      '<p class="m-note">If you want it reinstated, please send a request to the Board.</p></div>' +
+      '<div class="removed-note" id="removed-note" style="display:none"><h2>Your card has been removed by the Board because the requirement was not met.</h2>' +
+      '<p class="m-note">Finish the requirements to go back on the wall. Take the test and your card returns as soon as you finish it.</p><a class="big" href="/test/">Take the test</a></div>' +
 
       '<div class="m-sec" id="scores-sec"><h2>Your test scores</h2><div id="scores"><p class="m-note">Loading\u2026</p></div>' +
       '<a class="big" href="/test/">Take the test</a></div>' +
@@ -3026,10 +3026,11 @@ body.adm{background:var(--bg)}
 
   /* ---------- REMOVED-BY-THE-BOARD NOTICE ---------- */
   // If the Board removed this member's card (people/{name}.removed),
-  // their login still works, but the dashboard swaps their card and
-  // scores for the removal notice. The request form stays available so
-  // they can ask the Board to reinstate the card. Restoring the card in
-  // Manage people flips this back live.
+  // their login still works, but the dashboard swaps their card for
+  // the removal notice. The scores section stays visible so they can
+  // still take the test: finishing it clears the removal and the card
+  // comes back on the wall. Restoring the card in Manage people flips
+  // this back live.
   function startRemovedWatch(){
     if(identity && identity.admin) return;
     if(dbDown()) return;
@@ -3040,7 +3041,6 @@ body.adm{background:var(--bg)}
         var note=$('#removed-note'); if(note) note.style.display = removed ? '' : 'none';
         var stage=$('#goat-stage'); if(stage) stage.style.display = removed ? 'none' : '';
         var cap=$('#flip-cap'); if(cap) cap.style.display = removed ? 'none' : '';
-        var sec=$('#scores-sec'); if(sec) sec.style.display = removed ? 'none' : '';
       }, function(){});
       unsubs.push(unsub);
     }catch(e){}

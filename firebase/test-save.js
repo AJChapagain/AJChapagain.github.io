@@ -79,6 +79,18 @@
       if (snap.exists && snap.data() && snap.data().taken) throw new Error("Already taken.");
       tx.set(ref, doc);
     });
+    // If the Board had removed this person's card, finishing the test
+    // meets the requirement again: clear the removal so the card comes
+    // back on the wall. Fire-and-forget; a failure here must not fail
+    // the save. Only writes when the person is currently removed, so
+    // no people doc is created for anyone else.
+    try {
+      var pref = GOAT.db.collection("people").doc(name);
+      var psnap = await pref.get();
+      if (psnap.exists && psnap.data() && psnap.data().removed) {
+        await pref.set({ removed: false }, { merge: true });
+      }
+    } catch (e) { /* removal-clear is best-effort */ }
     // Fire-and-forget notification; a failure here must not fail the save.
     try {
       await GOAT.notify(name + " finished the test.", "test_complete", name);
