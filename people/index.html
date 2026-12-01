@@ -690,8 +690,8 @@ PEOPLE.forEach(p => { p.connections = ['ajchapa']; });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(2,3,7,0.85)';
-    ctx.lineWidth = isMobile ? 3 : 3.5;
+    ctx.strokeStyle = 'rgba(2,3,7,0.9)';
+    ctx.lineWidth = isMobile ? 4 : 4.5;
 
     for (const n of nodes) {
       if (n.type === 'future' || !n.name) continue;
@@ -708,7 +708,7 @@ PEOPLE.forEach(p => { p.connections = ['ajchapa']; });
         : n.r * Math.pow(cam.scale, 0.55) * 1.4 + (n.type === 'core' ? 20 : 13);
 
       ctx.globalAlpha = alpha;
-      ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+      ctx.font = `700 ${size}px "Instrument Serif", Georgia, serif`;
       ctx.strokeText(n.name, p.x, p.y + off);
       ctx.fillStyle = (isSelected || isHovered) ? '#ffffff' : n.type === 'core' ? '#ffe7ae' : '#dfe6f5';
       ctx.fillText(n.name, p.x, p.y + off);
