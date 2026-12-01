@@ -1380,6 +1380,20 @@
     @keyframes tas{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
     @media (prefers-reduced-motion:reduce){.c-acad .plate .name,.c-acad .b-name,.fx-acad *,.cap,.cap .tas{animation:none!important}.fx-acad .eq{display:none}}
 
+/* ---------- adalyn: piano — violet, floating notes, piano keys, tooth ornament ---------- */
+    .c-music{--ac:#7a5cc2;--ac-deep:#3f2a7a;--ac-pale:#d9ccf3;--ac-rgb:122,92,194;--ac-wash:#f5f1fc;--ac-line:#c9bbe8}
+    .c-music .plate .name,.c-music .b-name{color:rgb(36,22,82)}
+    .c-music .face{box-shadow:rgba(0,0,0,.05) 0 1px 2px,rgba(63,42,122,.3) 0 20px 40px -22px}
+    .fx-music::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 100%,rgba(122,92,194,.26),transparent 62%);box-shadow:inset 0 0 34px rgba(var(--ac-rgb),.22)}
+    .fx-music .note{position:absolute;left:var(--x);bottom:12%;font-family:var(--serif);font-size:var(--s,20px);line-height:1;color:#fff;text-shadow:0 1px 6px rgba(var(--ac-rgb),.8),0 0 2px rgba(63,42,122,.6);opacity:0;animation:notefloat var(--t) linear infinite;animation-delay:var(--dl);animation-fill-mode:both}
+    .fx-music .keys{position:absolute;left:0;right:0;bottom:0;height:36px;border-top:1px solid rgba(var(--ac-rgb),.55);box-shadow:0 -6px 14px rgba(36,22,82,.18)}
+    .fx-music .keys svg{width:100%;height:100%;display:block}
+    .fx-music .keys .tw{transform-box:fill-box;transform-origin:center;opacity:0;animation:keytwinkle 2.4s ease-in-out infinite}
+    .tooth{position:absolute;z-index:4;top:10px;right:12px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.9);border:1px solid rgba(var(--ac-rgb),.5)}
+    .tooth svg{width:16px;height:16px;display:block;fill:#fff;stroke:var(--ac-deep);stroke-width:1.5px;stroke-linejoin:round}
+    @keyframes notefloat{0%{opacity:0;transform:translate(0,0) rotate(-8deg)}15%{opacity:.95}80%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),-230px) rotate(10deg)}}
+    @keyframes keytwinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}
+
 
     /* lock v2: a locked member is a STATIC TILE — the real card is not built at all
        (no photo, no fx, no animations, no filters) until their test score exists.
@@ -1541,15 +1555,14 @@
         hp:"-",
         moves:[["Bhanu", 100], ["Stem", 80], ["Dad", 0]] },
 
-      /* adalyn — NOMINATED, card not built yet: she gets the sealed
-         coming-soon tile (buildNomTile), NOT a card and NOT a lock tile.
-         No photo/title/moves until ajchapa builds her real card; then this
-         entry is replaced by a normal one. Ranks above the not-taken.
-         (Name spelling corrected to "Adalyn" 2026-11-23 at his direction;
-         originally entered as "Adayln".) */
-      { name:"Adalyn", nominated:true, title:"Coming Soon",
-        color:"nom", hp:"-",
-        moves:[] },
+      /* adalyn — LOCKABLE: real piano card, locked until she takes the test.
+         GOATLockSync swaps this lock tile for her real card the moment a
+         score lands in scores/Adalyn. */
+      { name:"Adalyn", lockable:true, title:"The Goat of Piano",
+        photo:"/Adalyn.jpg", pos:"50% 25%", zoom:1,
+        color:"music", fx:"music",
+        hp:"-",
+        moves:[["Self Sabotage", 80], ["Man hater", 80], ["3.", ""]] },
 
       /* lilly — NOMINATED 2026-11-23, same sealed coming-soon tile
          as Adalyn (buildNomTile). No card/account yet. */
@@ -1693,6 +1706,25 @@
         const minis = [[10,24,5.5,0],[30,17,7,-2.4],[52,26,6,-4.5],[72,19,7.5,-1.2],[88,23,5.8,-3.6]]
           .map(([x,s,t,dl]) => `<i class="dbmini" style="--x:${x}%;--s:${s}px;--t:${t}s;--dl:${dl}s">${DBELL_SVG}</i>`).join("");
         return `<div class="fx fx-gym"><div class="dbell">${DBELL_SVG}</div>${minis}</div>`;
+      }
+// ── adalyn's music effect: notes floating up over a piano-keys strip,
+      //    plus her tooth ornament riding the photo's top-right corner
+      if (kind === "music") {
+        const notes = [[12,11,-18,-2,22,"♪"],[34,13,22,-7,18,"♫"],[58,10,-14,-4,24,"♪"],[78,14,20,-9,20,"♫"],[46,12,12,-11,16,"♩"]]
+          .map(([x,t,dx,dl,s,g]) => `<i class="note" style="--x:${x}%;--t:${t}s;--dx:${dx}px;--dl:${dl}s;--s:${s}px">${g}</i>`).join("");
+        const keys = `<div class="keys"><svg viewBox="0 0 280 36" preserveAspectRatio="none">
+            <rect x="0" y="0" width="280" height="36" fill="#fffdf8"></rect>
+            <path d="M20 0V36M40 0V36M60 0V36M80 0V36M100 0V36M120 0V36M140 0V36M160 0V36M180 0V36M200 0V36M220 0V36M240 0V36M260 0V36" stroke="#3f2a7a" stroke-opacity=".28" stroke-width=".8"></path>
+            <g fill="#1a1226">
+              <rect x="14" y="0" width="12" height="22" rx="1.5"></rect><rect x="34" y="0" width="12" height="22" rx="1.5"></rect>
+              <rect x="74" y="0" width="12" height="22" rx="1.5"></rect><rect x="94" y="0" width="12" height="22" rx="1.5"></rect><rect x="114" y="0" width="12" height="22" rx="1.5"></rect>
+              <rect x="154" y="0" width="12" height="22" rx="1.5"></rect><rect x="174" y="0" width="12" height="22" rx="1.5"></rect>
+              <rect x="214" y="0" width="12" height="22" rx="1.5"></rect><rect x="234" y="0" width="12" height="22" rx="1.5"></rect><rect x="254" y="0" width="12" height="22" rx="1.5"></rect>
+            </g>
+            <path class="tw" d="M190 24 L191.6 28.4 L196 30 L191.6 31.6 L190 36 L188.4 31.6 L184 30 L188.4 28.4 Z" fill="#7a5cc2"></path>
+          </svg></div>`;
+        const tooth = `<span class="tooth" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5C4.8 3.5 3.5 5.2 3.5 7.5C3.5 9.5 4.3 10.9 4.7 12.7C5.1 14.7 5.2 20 6.7 20C8.1 20 8.1 15.4 9 15.4L15 15.4C15.9 15.4 15.9 20 17.3 20C18.8 20 18.9 14.7 19.3 12.7C19.7 10.9 20.5 9.5 20.5 7.5C20.5 5.2 19.2 3.5 17 3.5C15.4 3.5 14.8 4.3 12 4.3C9.2 4.3 8.6 3.5 7 3.5Z"></path></svg></span>`;
+        return `<div class="fx fx-music">${tooth}${notes}${keys}</div>`;
       }
       return "";
     }
