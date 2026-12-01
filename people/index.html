@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>ajchapa.com</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #030409; user-select: none; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.grabbing { cursor: grabbing; }
+  canvas.pointer { cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="galaxy"></canvas>
+
+<script>
+/* ==========================================================================
+   EDITABLE PEOPLE DATA
+   ========================================================================== */
+const CORE = { id: 'ajchapa', name: 'ajchapa', photo: '' };
+
+const PEOPLE = [
+  // Group 1 — Beckham's cluster (East: x 105..274, y -150..215)
+  { id: 'beckham', name: 'Beckham', photo: '', isFirst: true },
+  { id: 'kody',    name: 'Kody',    photo: '' },
+  { id: 'tiernan', name: 'Tiernan', photo: '' },
+  { id: 'josh',    name: 'Josh',    photo: '' },
+  { id: 'ian',     name: 'Ian',     photo: '' },
+  { id: 'mikey',   name: 'Mikey',   photo: '' },
+
+  // Group 2 — Alex's circle (West / North-West: x -515..-165, y -82..250)
+  { id: 'alex',    name: 'Alex',    photo: '' },
+  { id: 'helen',   name: 'Helen',   photo: '' },
+  { id: 'anne',    name: 'Anne',    photo: '' },
+  { id: 'gareth',  name: 'Gareth',  photo: '' },
+  { id: 'whit',    name: 'Whit',    photo: '' },
+  { id: 'riley',   name: 'Riley',   photo: '' },
+  { id: 'angela',  name: 'Angela',  photo: '' },
+  { id: 'rian',    name: 'Rian',    photo: '' },
+  { id: 'lilly',   name: 'Lilly',   photo: '' },
+  { id: 'ady',     name: 'Ady',     photo: '' },
+
+  // Group 3 — Neveah's cluster (South: x -215..155, y 345..465)
+  { id: 'neveah',  name: 'Neveah',  photo: '', isFirst: true },
+  { id: 'my',      name: 'My',      photo: '' },
+  { id: 'genesis', name: 'Genesis', photo: '' },
+  { id: 'zaira',   name: 'Zaira',   photo: '' },   // met through Neveah
+  { id: 'sierra',  name: 'Sierra',  photo: '' },   // met through Neveah
+
+  // Group 4 — Noel / Jessie / Micho cluster (North: x -140..70, y -265..-52)
+  { id: 'noel',    name: 'Noel',    photo: '' },
+  { id: 'jessie',  name: 'Jessie',  photo: '' },
+  { id: 'micho',   name: 'Micho',   photo: '' },
+  { id: 'nat',     name: 'Nat',     photo: '' },
+  { id: 'taylor',  name: 'Taylor',  photo: '' },  // met through Micho
+  { id: 'sophia',  name: 'Sophia',  photo: '' },
+  { id: 'anjali',  name: 'Anjali',  photo: '' },
+
+  // Individual / Pair connections via Alex (South-West open pocket: x -295..-100, y 215..285 — kept outside Alex's ring)
+  { id: 'adi',      name: 'Adi',      photo: '' }, // met through Alex
+  { id: 'danielle', name: 'Danielle', photo: '' }, // met together with Lauren
+  { id: 'lauren',   name: 'Lauren',   photo: '' }, // met together with Danielle
+  { id: 'kye',      name: 'Kye',      photo: '' }, // met through Alex
+  { id: 'camden',   name: 'Camden',   photo: '' }  // knows ajchapa, Alex, Adi, Gareth
+];
+
+/* ==========================================================================
+   WHO KNOWS WHO
+   - ajchapa knows everyone.
+   - Everyone inside a group knows everyone else in that group.
+   - "apart" lists pairs inside a group who do NOT know each other.
+   - "extra" lists one-off connections (keep non-group people out of GROUPS).
+   ========================================================================== */
+const GROUPS = [
+  // North cluster (Noel, Jessie, Micho)
+  { members: ['noel', 'jessie', 'micho'] },
+  // East cluster (Beckham, Kody, Tiernan, Josh, Ian)
+  { members: ['beckham', 'kody', 'tiernan', 'josh', 'ian'] },
+  // West / South cluster (Alex's group + Neveah's group, with apart exclusions)
+  {
+    members: ['alex', 'helen', 'anne', 'gareth', 'whit', 'riley', 'angela', 'rian', 'lilly', 'ady', 'neveah', 'my', 'genesis'],
+    apart: [['rian', 'neveah'], ['rian', 'my'], ['rian', 'genesis'], ['lilly', 'neveah'], ['lilly', 'my'], ['lilly', 'genesis']]
+  }
+];
+const EXTRA = [
+  ['beckham', 'mikey'],
+  // Zaira (through Neveah) knows Neveah, My, Genesis and these people from the second group
+  ...['neveah', 'my', 'genesis', 'alex', 'helen', 'anne', 'gareth', 'whit', 'riley', 'angela'].map(id => ['zaira', id]),
+  // Sierra (through Neveah) knows these people
+  ...['neveah', 'alex', 'zaira', 'my', 'genesis'].map(id => ['sierra', id]),
+  // Nat knows Jessie, Alex, Noel, Micho, Genesis and Zaira
+  ...['jessie', 'alex', 'noel', 'micho', 'genesis', 'zaira'].map(id => ['nat', id]),
+  // Anjali knows Riley, Anne, Helen, Alex and Sophia
+  ...['riley', 'anne', 'helen', 'alex', 'sophia'].map(id => ['anjali', id]),
+  // Sophia knows these people
+  ...['anne', 'alex', 'helen', 'angela', 'riley', 'whit', 'gareth', 'lilly', 'rian', 'ady'].map(id => ['sophia', id]),
+  // Taylor (through Micho) knows Micho, Noel, Nat, Jessie, Alex, Zaira and Genesis
+  ...['micho', 'noel', 'nat', 'jessie', 'alex', 'zaira', 'genesis'].map(id => ['taylor', id]),
+  // Noel and Jessie each know Alex, My, Neveah, Genesis, Zaira and Sierra
+  ...['noel', 'jessie'].flatMap(a => ['alex', 'my', 'neveah', 'genesis', 'zaira', 'sierra'].map(b => [a, b])),
+  // Micho knows Alex, Genesis and Zaira, but not My, Neveah or Sierra
+  ...['alex', 'genesis', 'zaira'].map(b => ['micho', b]),
+
+  // Adi (met through Alex) knows ajchapa, Alex, and Gareth
+  ...['alex', 'gareth'].map(id => ['adi', id]),
+  // Danielle & Lauren (met together) know each other, ajchapa, Alex, and Adi
+  ['danielle', 'lauren'],
+  ...['alex', 'adi'].map(id => ['danielle', id]),
+  ...['alex', 'adi'].map(id => ['lauren', id]),
+  // Kye (met through Alex) knows ajchapa, Alex, Adi, Gareth, and Anne
+  ...['alex', 'adi', 'gareth', 'anne'].map(id => ['kye', id]),
+  // Camden knows ajchapa, Alex, Adi, and Gareth
+  ...['alex', 'adi', 'gareth'].map(id => ['camden', id])
+];
+
+PEOPLE.forEach(p => { p.connections = ['ajchapa']; });
+(function buildKnows() {
+  const byId = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+  const add = (a, b) => {
+    if (!byId[a].connections.includes(b)) byId[a].connections.push(b);
+    if (byId[b] && !byId[b].connections.includes(a)) byId[b].connections.push(a);
+  };
+  GROUPS.forEach(g => {
+    const apart = new Set((g.apart || []).map(pr => pr.slice().sort().join()));
+    g.members.forEach(a => g.members.forEach(b => {
+      if (a !== b && !apart.has([a, b].sort().join())) add(a, b);
+    }));
+  });
+  EXTRA.forEach(([a, b]) => add(a, b));
+})();
+
+(() => {
+  const canvas = document.getElementById('galaxy');
+  const ctx = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rnd = Math.random;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) / 0.577;
+
+  /* ------------------------------------------------------------------------
+     1. REAL STELLAR COLORS (blue-white -> white -> yellow -> orange)
+     ------------------------------------------------------------------------ */
+  const BLUE = [165, 190, 255], WHITE = [255, 255, 255], CREAM = [255, 242, 222], ORANGE = [255, 205, 160];
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const fieldColor = () => { const r = rnd(); return r < 0.3 ? BLUE : r < 0.65 ? WHITE : r < 0.88 ? CREAM : ORANGE; };
+  const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+  function makeGlow(color, px, falloff) {
+    const c = document.createElement('canvas');
+    c.width = c.height = px;
+    const g = c.getContext('2d');
+    const h = px / 2;
+    const gr = g.createRadialGradient(h, h, 0, h, h, h);
+    const [r, gg, b] = color;
+    if (falloff === 'star') {
+      gr.addColorStop(0, `rgba(${r},${gg},${b},1)`);
+      gr.addColorStop(0.06, `rgba(${r},${gg},${b},0.55)`);
+      gr.addColorStop(0.16, `rgba(${r},${gg},${b},0.2)`);
+      gr.addColorStop(0.36, `rgba(${r},${gg},${b},0.05)`);
+      gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+    } else {
+      gr.addColorStop(0, `rgba(${r},${gg},${b},1)`);
+      gr.addColorStop(0.45, `rgba(${r},${gg},${b},0.35)`);
+      gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+    }
+    g.fillStyle = gr;
+    g.fillRect(0, 0, px, px);
+    return c;
+  }
+
+  const STAR_GLOWS = new Map([BLUE, WHITE, CREAM, ORANGE].map(c => [c, makeGlow(c, 64, 'star')]));
+  const HAZE_BLUE = makeGlow([150, 175, 235], 128, 'haze');
+  const HAZE_WARM = makeGlow([255, 225, 185], 128, 'haze');
+
+  function photo(url) {
+    if (!url) return null;
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.src = url; return img;
+  }
+
+  /* ------------------------------------------------------------------------
+     2. NETWORK NODES & GROUP BOUNDING ZONES
+     ------------------------------------------------------------------------ */
+  const POSITIONS = {
+    // Center Hub
+    ajchapa: { x: 0,   y: 0 },
+
+    // Group 1 — East Cluster (x: 105..274, y: -150..215)
+    beckham: { x: 138, y: -18 },
+    kody:    { x: 238, y: -102 },
+    tiernan: { x: 274, y: 26 },
+    josh:    { x: 178, y: 98 },
+    ian:     { x: 200, y: 215 },
+    mikey:   { x: 105, y: -150 },
+
+    // Group 2 — West / North-West Cluster (x: -515..-165, y: -82..250)
+    alex:    { x: -165, y: 40 },
+    helen:   { x: -318, y: 162 },
+    anne:    { x: -212, y: 138 },
+    gareth:  { x: -403, y: 94 },
+    whit:    { x: -403, y: -14 },
+    riley:   { x: -318, y: -82 },
+    angela:  { x: -212, y: -58 },
+    rian:    { x: -515, y: 148 },
+    lilly:   { x: -415, y: 250 },
+    ady:     { x: -515, y: -64 },
+
+    // Group 3 — South Cluster (x: -215..155, y: 345..465)
+    neveah:  { x: -95, y: 345 },
+    my:      { x: -215, y: 425 },
+    genesis: { x: -80, y: 465 },
+    zaira:   { x: 45, y: 435 },
+    sierra:  { x: 155, y: 395 },
+
+    // Group 4 — North Cluster (x: -140..70, y: -265..-52)
+    noel:    { x: -110, y: -165 },
+    jessie:  { x: -35, y: -255 },
+    micho:   { x: 30, y: -175 },
+    nat:     { x: -125, y: -265 },
+    taylor:  { x: 70, y: -250 },
+    sophia:  { x: -72, y: -52 },
+    anjali:  { x: -140, y: -105 },
+
+    // South-West Open Pocket — Individual / Pair connections via Alex (outside Group 2 ring & above Group 3)
+    adi:      { x: -135, y: 215 },
+    danielle: { x: -185, y: 280 },
+    lauren:   { x: -100, y: 275 },
+    kye:      { x: -245, y: 230 },
+    camden:   { x: -295, y: 285 }
+  };
+
+  const FUTURE_STARS = [
+    { id: 'f1', x: 392,  y: -158, from: 'kody' },
+    { id: 'f2', x: 430,  y: 68,   from: 'tiernan' },
+    { id: 'f3', x: 298,  y: 234,  from: 'josh' },
+    { id: 'f4', x: -20, y: -365, from: 'jessie' },
+    { id: 'f5', x: -244, y: -238, from: 'ajchapa' },
+    { id: 'f7', x: -520, y: 360,  from: 'helen' },
+    { id: 'f9', x: 204,  y: -294, from: 'kody' }
+  ];
+
+  const nodes = [];
+  const nodeById = {};
+
+  function addNode(cfg) {
+    const n = {
+      ...cfg,
+      img: photo(cfg.photo),
+      glow: makeGlow(cfg.color, 128, 'star'),
+      p1: rnd() * 6.28, p2: rnd() * 6.28,
+      f1: 0.5 + rnd() * 0.7, f2: 1.1 + rnd() * 1.3
+    };
+    nodes.push(n);
+    nodeById[n.id] = n;
+  }
+
+  addNode({ id: CORE.id, name: CORE.name, photo: CORE.photo, type: 'core', x: 0, y: 0, r: 7.5, color: [255, 228, 170] });
+
+  PEOPLE.forEach((p, i) => {
+    const pos = POSITIONS[p.id] || { x: Math.cos(i * 1.6) * (220 + i * 24), y: Math.sin(i * 1.6) * (220 + i * 24) };
+    addNode({
+      id: p.id, name: p.name, photo: p.photo, isFirst: !!p.isFirst, connections: p.connections || [],
+      type: 'person', x: pos.x, y: pos.y,
+      r: p.isFirst ? 4.4 : 3.5,
+      color: p.isFirst ? [255, 238, 205] : [[205, 220, 255], [255, 244, 228], [255, 228, 190]][i % 3]
+    });
+  });
+
+  FUTURE_STARS.forEach(f => addNode({
+    id: f.id, name: '', photo: '', type: 'future', x: f.x, y: f.y, r: 1.5, color: [220, 230, 255]
+  }));
+
+  const links = [];
+  const seenLinks = new Set();
+  PEOPLE.forEach(p => (p.connections || []).forEach(t => {
+    const key = [p.id, t].sort().join('--');
+    if (seenLinks.has(key) || !nodeById[p.id] || !nodeById[t]) return;
+    seenLinks.add(key);
+    const hubEnd = p.id === 'ajchapa' || t === 'ajchapa';
+    const other = p.id === 'ajchapa' ? t : p.id;
+    const primary = false;
+    const direct = hubEnd && !primary;
+    const bend = direct ? ((other.length + other.charCodeAt(0)) % 2 ? 1 : -1) * 0.18 : 0;
+    const bridge = false;
+    links.push({ a: p.id, b: t, strength: primary || bridge ? 1.1 : 0.8, isFuture: false, direct, bend, bridge });
+  }));
+  FUTURE_STARS.forEach(f => nodeById[f.from] && links.push({ a: f.from, b: f.id, strength: 0.6, isFuture: true }));
+
+  function getConnectedIds(id) {
+    const set = new Set();
+    for (const l of links) {
+      if (l.isFuture) continue;
+      if (l.a === id) set.add(l.b);
+      if (l.b === id) set.add(l.a);
+    }
+    return set;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. STARFIELD
+     ------------------------------------------------------------------------ */
+  const GALAXY_STARS = [], BRIGHT = [], HAZE = [];
+  const BAND = -0.42, bc = Math.cos(BAND), bs = Math.sin(BAND);
+  const magnitude = () => Math.pow(rnd(), 3.6);
+
+  function addStar(x, y, c, size, alpha, bold) {
+    GALAXY_STARS.push({ x, y, r: size, alpha, color: rgb(c),
+      amp: bold ? 0.2 + rnd() * 0.35 : 0.03 + rnd() * 0.05,
+      f1: 0.8 + rnd() * 2.4, f2: 0.3 + rnd() * 1.1, p1: rnd() * 6.28, p2: rnd() * 6.28 });
+  }
+
+  function buildField() {
+    for (let i = 0; i < 2600; i++) {
+      const m = magnitude();
+      addStar(gauss() * 560, gauss() * 420, fieldColor(), 0.4 + m * 1.15, 0.2 + m * 0.7, m > 0.4 && rnd() < 0.6);
+    }
+    for (let i = 0; i < 1500; i++) {
+      const u = (rnd() - 0.5) * 3000, v = gauss() * 120, m = magnitude();
+      addStar(u * bc - v * bs, u * bs + v * bc, rnd() < 0.55 ? pick([BLUE, WHITE]) : fieldColor(), 0.38 + m * 0.9, 0.16 + m * 0.5, false);
+    }
+    for (let i = 0; i < 26; i++) {
+      const u = (rnd() - 0.5) * 2400, v = gauss() * 60;
+      HAZE.push({ x: u * bc - v * bs, y: u * bs + v * bc, r: 150 + rnd() * 160, a: 0.022 + rnd() * 0.026, c: rnd() < 0.7 ? HAZE_BLUE : HAZE_WARM });
+    }
+  }
+  buildField();
+
+  /* ------------------------------------------------------------------------
+     4. DEEP SPACE BACKGROUND (parallax starfield)
+     ------------------------------------------------------------------------ */
+  let width = window.innerWidth, height = window.innerHeight, dpr = window.devicePixelRatio || 1;
+  let bgStars = [];
+
+  function initBgStars() {
+    const count = clamp(Math.round(width * height / 2600), 260, 700);
+    bgStars = Array.from({ length: count }, () => {
+      const m = Math.pow(rnd(), 3.2), c = fieldColor();
+      return {
+        x: rnd() * width, y: rnd() * height,
+        r: 0.4 + m * 1.1, alpha: 0.2 + m * 0.7, m, c, rgb: rgb(c),
+        depth: m > 0.7 ? 0.07 : m > 0.35 ? 0.04 : 0.02,
+        amp: m > 0.25 ? 0.15 + rnd() * 0.4 : 0.05,
+        f1: 0.8 + rnd() * 2.6, f2: 0.3 + rnd() * 1.2, p1: rnd() * 6.28, p2: rnd() * 6.28
+      };
+    });
+  }
+
+  function twinkle(s, t) {
+    if (reducedMotion) return 1;
+    const w = (0.5 + 0.5 * Math.sin(t * s.f1 + s.p1)) * (0.6 + 0.4 * Math.sin(t * s.f2 + s.p2));
+    return 1 - s.amp * w;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. CAMERA & INTERACTION STATE
+     ------------------------------------------------------------------------ */
+  const cam = { x: width / 2, y: height / 2, scale: 1, tx: width / 2, ty: height / 2, tScale: 1 };
+  let galaxyAngle = 0;
+  let selectedId = null, hoveredId = null, isInteracting = false;
+
+  function bounds() {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const n of nodes) if (n.type !== 'future') { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  }
+  const fitScale = () => { const b = bounds(); return clamp(Math.min(width / (b.w + 320), height / (b.h + 300)), 0.3, 1.05); };
+
+  function resetView(instant = false) {
+    const s = fitScale();
+    const b = bounds();
+    cam.tx = width / 2 - b.cx * s; cam.ty = height / 2 - b.cy * s; cam.tScale = s;
+    if (instant) { cam.x = cam.tx; cam.y = cam.ty; cam.scale = s; }
+  }
+
+  function zoomAt(factor, sx, sy) {
+    const next = clamp(cam.tScale * factor, 0.32, 3.4);
+    const ratio = next / cam.tScale;
+    cam.tx = sx - (sx - cam.tx) * ratio;
+    cam.ty = sy - (sy - cam.ty) * ratio;
+    cam.tScale = next;
+  }
+
+  function galaxyToScreen(gx, gy) {
+    const cos = Math.cos(galaxyAngle), sin = Math.sin(galaxyAngle);
+    return { x: cam.x + (gx * cos - gy * sin) * cam.scale, y: cam.y + (gx * sin + gy * cos) * cam.scale };
+  }
+
+  function hitTest(sx, sy) {
+    let best = null, bestDist = Infinity;
+    for (const n of nodes) {
+      if (n.type === 'future') continue;
+      const p = galaxyToScreen(n.x, n.y);
+      const hitR = Math.max(n.r * cam.scale + 16, 26);
+      const d = Math.hypot(sx - p.x, sy - p.y);
+      if (d <= hitR && d < bestDist) { best = n; bestDist = d; }
+    }
+    return best;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. POINTER & WHEEL CONTROLS
+     ------------------------------------------------------------------------ */
+  const pointers = new Map();
+  let lastPinchDist = 0, pointerMoved = false;
+
+  canvas.addEventListener('pointerdown', ev => {
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    canvas.setPointerCapture(ev.pointerId);
+    pointerMoved = false;
+    isInteracting = true;
+    if (pointers.size === 1) canvas.classList.add('grabbing');
+    else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastPinchDist = Math.hypot(b.x - a.x, b.y - a.y);
+    }
+  });
+
+  canvas.addEventListener('pointermove', ev => {
+    if (!pointers.has(ev.pointerId)) {
+      const hit = hitTest(ev.clientX, ev.clientY);
+      hoveredId = hit ? hit.id : null;
+      canvas.classList.toggle('pointer', !!hit);
+      return;
+    }
+    const prev = pointers.get(ev.pointerId);
+    const dx = ev.clientX - prev.x, dy = ev.clientY - prev.y;
+    if (Math.hypot(dx, dy) > 3) pointerMoved = true;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size === 1) { cam.tx += dx; cam.ty += dy; }
+    else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (lastPinchDist > 0) zoomAt(dist / lastPinchDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      lastPinchDist = dist;
+    }
+  });
+
+  function endPointer(ev) {
+    if (!pointers.has(ev.pointerId)) return;
+    pointers.delete(ev.pointerId);
+    if (pointers.size < 2) lastPinchDist = 0;
+    if (pointers.size === 0) { isInteracting = false; canvas.classList.remove('grabbing'); }
+  }
+
+  canvas.addEventListener('pointerup', ev => {
+    if (!pointerMoved && pointers.size === 1) {
+      const hit = hitTest(ev.clientX, ev.clientY);
+      if (hit) {
+        selectedId = selectedId === hit.id ? null : hit.id;
+      } else selectedId = null;
+    }
+    endPointer(ev);
+  });
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', ev => { ev.preventDefault(); zoomAt(ev.deltaY < 0 ? 1.12 : 0.89, ev.clientX, ev.clientY); }, { passive: false });
+  window.addEventListener('keydown', ev => { if (ev.key === 'Escape') selectedId = null; });
+
+  /* ------------------------------------------------------------------------
+     7. RENDERING
+     ------------------------------------------------------------------------ */
+  function drawBackground(t) {
+    const bg = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.75);
+    bg.addColorStop(0, '#07090f');
+    bg.addColorStop(0.6, '#04050a');
+    bg.addColorStop(1, '#020206');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-0.42);
+    const bh = Math.max(width, height) * 0.38, bw = Math.max(width, height) * 1.5;
+    const bg2 = ctx.createLinearGradient(0, -bh, 0, bh);
+    bg2.addColorStop(0, 'rgba(140,160,210,0)');
+    bg2.addColorStop(0.5, 'rgba(140,160,210,0.03)');
+    bg2.addColorStop(1, 'rgba(140,160,210,0)');
+    ctx.fillStyle = bg2;
+    ctx.fillRect(-bw / 2, -bh, bw, bh * 2);
+    ctx.restore();
+
+    const px = cam.x - width / 2, py = cam.y - height / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of bgStars) {
+      const a = s.alpha * twinkle(s, t);
+      const x = ((s.x + px * s.depth) % width + width) % width;
+      const y = ((s.y + py * s.depth) % height + height) % height;
+      if (s.m > 0.55) {
+        const g = s.r * 7;
+        ctx.globalAlpha = a * 0.5;
+        ctx.drawImage(STAR_GLOWS.get(s.c), x - g, y - g, g * 2, g * 2);
+      }
+      ctx.globalAlpha = a;
+      ctx.fillStyle = s.rgb;
+      if (s.r < 0.9) ctx.fillRect(x - s.r, y - s.r, s.r * 2, s.r * 2);
+      else { ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.2832); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  function spike(x, y, len, w, a, vertical) {
+    const x2 = vertical ? x : x + len, y2 = vertical ? y + len : y;
+    const x1 = vertical ? x : x - len, y1 = vertical ? y - len : y;
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  function drawCore(x, y, n, alpha, hi, t) {
+    const sc = cam.scale, zoomNorm = clamp((sc - 0.6) / 2, 0, 1);
+    const r = n.r * Math.pow(sc, 0.55) * (reducedMotion ? 1 : 1 + 0.05 * Math.sin(t * 0.9)) * (hi ? 1.08 : 1);
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,232,180,0.07)';
+    ctx.globalAlpha = alpha;
+    for (const R of [70, 139]) { ctx.beginPath(); ctx.arc(x, y, R * sc, 0, 6.2832); ctx.stroke(); }
+    if (!reducedMotion) {
+      const u = (t % 9) / 9;
+      ctx.strokeStyle = 'rgba(255,226,165,1)';
+      ctx.globalAlpha = alpha * 0.2 * Math.pow(1 - u, 2);
+      ctx.beginPath(); ctx.arc(x, y, (14 + u * 300) * sc, 0, 6.2832); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * 0.5;
+    let g = r * 34; ctx.drawImage(n.glow, x - g, y - g, g * 2, g * 2);
+    ctx.globalAlpha = alpha * 0.95;
+    g = r * 13; ctx.drawImage(n.glow, x - g, y - g, g * 2, g * 2);
+    const len = r * (14 + zoomNorm * 9);
+    ctx.save(); ctx.translate(x, y);
+    ctx.globalAlpha = alpha * 0.85;
+    spike(0, 0, len, 1.3, 0.85, false); spike(0, 0, len, 1.3, 0.85, true);
+    ctx.rotate(Math.PI / 4);
+    ctx.globalAlpha = alpha * 0.5;
+    spike(0, 0, len * 0.5, 1, 0.7, false); spike(0, 0, len * 0.5, 1, 0.7, true);
+    ctx.restore();
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.strokeStyle = 'rgba(255,240,205,1)';
+    ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, 6.2832); ctx.stroke();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = rgb(n.color);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.7, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStar(x, y, n, alpha, hi, t) {
+    if (n.type === 'core') return drawCore(x, y, n, alpha, hi, t);
+    const isCore = n.type === 'core';
+    const zoomNorm = clamp((cam.scale - 0.6) / 2, 0, 1);
+    const tw = reducedMotion ? 1 : 1 - 0.07 * (0.5 + 0.5 * Math.sin(t * n.f1 + n.p1)) * (0.6 + 0.4 * Math.sin(t * n.f2 + n.p2));
+    const r = n.r * Math.pow(cam.scale, 0.55) * (hi ? 1.12 : 1) * tw;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+
+    const gR = r * (isCore ? 15 : 11) * (hi ? 1.2 : 1);
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.drawImage(n.glow, x - gR, y - gR, gR * 2, gR * 2);
+
+    ctx.globalAlpha = alpha * (0.3 + zoomNorm * 0.4) * (hi ? 1.2 : 1);
+    const len = r * (isCore ? 10 : 7) * (0.8 + zoomNorm * 0.8);
+    spike(x, y, len, 1, 0.7, false);
+    spike(x, y, len, 1, 0.7, true);
+
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = rgb(n.color);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.68, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawLabels(connectedSet) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    for (const n of nodes) {
+      if (n.type === 'future' || !n.name) continue;
+      const p = galaxyToScreen(n.x, n.y);
+      const isSelected = selectedId === n.id, isHovered = hoveredId === n.id;
+      const isConnected = selectedId ? (isSelected || connectedSet.has(n.id)) : true;
+      ctx.globalAlpha = selectedId ? (isConnected ? 1 : 0.2) : 0.92;
+      const size = n.type === 'core' ? 27 : (n.isFirst ? 18 : 16.5);
+      const off = n.r * Math.pow(cam.scale, 0.55) * 1.4 + (n.type === 'core' ? 20 : 13);
+      ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+      ctx.strokeStyle = 'rgba(2,3,7,0.85)';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(n.name, p.x, p.y + off);
+      ctx.fillStyle = (isSelected || isHovered) ? '#ffffff' : n.type === 'core' ? '#ffe7ae' : '#dfe6f5';
+      ctx.fillText(n.name, p.x, p.y + off);
+    }
+    ctx.restore();
+  }
+
+  let last = performance.now(), shoot = null, nextShoot = 6;
+  function shootingStar(t, dt) {
+    if (reducedMotion) return;
+    if (!shoot && t > nextShoot) {
+      const ang = 0.35 + rnd() * 0.5;
+      shoot = { x: rnd() * width * 0.8, y: rnd() * height * 0.4, vx: Math.cos(ang) * 900, vy: Math.sin(ang) * 900, life: 0 };
+      nextShoot = t + 10 + rnd() * 18;
+    }
+    if (!shoot) return;
+    shoot.life += dt; shoot.x += shoot.vx * dt; shoot.y += shoot.vy * dt;
+    const f = Math.sin(clamp(shoot.life / 0.8, 0, 1) * Math.PI), L = 90;
+    const g = ctx.createLinearGradient(shoot.x, shoot.y, shoot.x - shoot.vx / 900 * L, shoot.y - shoot.vy / 900 * L);
+    g.addColorStop(0, `rgba(255,255,255,${0.85 * f})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(shoot.x, shoot.y); ctx.lineTo(shoot.x - shoot.vx / 900 * L, shoot.y - shoot.vy / 900 * L); ctx.stroke();
+    if (shoot.life > 0.8) shoot = null;
+  }
+
+  function render(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = now / 1000;
+
+    const k = 1 - Math.exp(-dt * (isInteracting ? 24 : 6));
+    cam.x += (cam.tx - cam.x) * k;
+    cam.y += (cam.ty - cam.y) * k;
+    cam.scale += (cam.tScale - cam.scale) * k;
+
+    if (!reducedMotion && !isInteracting) galaxyAngle += dt * 0.0025;
+
+    drawBackground(t);
+    shootingStar(t, dt);
+
+    const connectedSet = selectedId ? getConnectedIds(selectedId) : new Set();
+    const dim = selectedId ? 0.28 : 1;
+
+    ctx.save();
+    ctx.translate(cam.x, cam.y);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.rotate(galaxyAngle);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const h of HAZE) {
+      ctx.globalAlpha = h.a * dim;
+      ctx.drawImage(h.c, h.x - h.r, h.y - h.r, h.r * 2, h.r * 2);
+    }
+
+    for (const s of GALAXY_STARS) {
+      ctx.globalAlpha = s.alpha * twinkle(s, t) * dim;
+      ctx.fillStyle = s.color;
+      if (s.r < 0.8) ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+      else { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.2832); ctx.fill(); }
+    }
+
+    for (const b of BRIGHT) {
+      const a = twinkle(b, t) * dim, g = b.r * 9;
+      ctx.globalAlpha = 0.7 * a;
+      ctx.drawImage(STAR_GLOWS.get(b.c), b.x - g, b.y - g, g * 2, g * 2);
+      ctx.globalAlpha = 0.5 * a;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(b.x - b.r * 0.2 - 3.5, b.y - 0.3, b.r * 0.4 + 7, 0.6);
+      ctx.fillRect(b.x - 0.3, b.y - b.r * 0.2 - 3.5, 0.6, b.r * 0.4 + 7);
+      ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.38, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    for (const l of links) {
+      const a = nodeById[l.a], b = nodeById[l.b];
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const ia = (a.r * Math.pow(cam.scale, 0.55) * 2.2 + 9) / cam.scale;
+      const ib = (b.r * Math.pow(cam.scale, 0.55) * 2.2 + 9) / cam.scale;
+      const x1 = a.x + ux * ia, y1 = a.y + uy * ia, x2 = b.x - ux * ib, y2 = b.y - uy * ib;
+      if (len < ia + ib + 4) continue;
+      const active = selectedId && (l.a === selectedId || l.b === selectedId);
+      const base = l.isFuture ? (selectedId ? 0.03 : 0.12)
+        : l.bridge ? (selectedId ? (active ? 0.95 : 0.06) : 0.62)
+        : l.direct ? (selectedId ? (active ? 0.9 : 0.03) : 0.24)
+        : selectedId ? (active ? 0.95 : 0.05) : (l.strength > 1 ? 0.62 : 0.14);
+      const hub = l.a === 'ajchapa' || l.b === 'ajchapa';
+      const col = active ? '240,246,255' : l.bridge ? '110,165,255' : hub ? '255,228,170' : '175,198,245';
+      const gr = ctx.createLinearGradient(x1, y1, x2, y2);
+      gr.addColorStop(0, `rgba(${col},0)`);
+      gr.addColorStop(0.18, `rgba(${col},${base})`);
+      gr.addColorStop(0.82, `rgba(${col},${base})`);
+      gr.addColorStop(1, `rgba(${col},0)`);
+      ctx.globalAlpha = 1;
+      if (l.isFuture) ctx.setLineDash([1.5 / cam.scale, 6 / cam.scale]);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x1, y1);
+      if (l.bend) ctx.quadraticCurveTo((x1 + x2) / 2 - uy * len * l.bend * 2, (y1 + y2) / 2 + ux * len * l.bend * 2, x2, y2);
+      else ctx.lineTo(x2, y2);
+      if (!l.isFuture && !l.direct && (l.strength > 1 || active)) {
+        ctx.strokeStyle = gr; ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 5 / cam.scale; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = gr;
+      ctx.lineWidth = (active ? 1.5 : l.isFuture || l.direct ? 0.8 : 1.1) / cam.scale;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (!l.isFuture && !reducedMotion && (l.strength > 1 || active)) {
+        const u = ((t * 0.07 + l.a.length * 0.31) % 1);
+        const px = x1 + (x2 - x1) * u, py = y1 + (y2 - y1) * u, g = 9 / cam.scale;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (active ? 0.9 : 0.5) * Math.sin(u * Math.PI);
+        ctx.drawImage(STAR_GLOWS.get(WHITE), px - g, py - g, g * 2, g * 2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const n of nodes) {
+      if (n.type !== 'future') continue;
+      const tw = reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(t * n.f2 + n.p1);
+      const g = n.r * 6;
+      ctx.globalAlpha = 0.45 * tw * dim;
+      ctx.drawImage(n.glow, n.x - g, n.y - g, g * 2, g * 2);
+      ctx.globalAlpha = 0.85 * tw * dim;
+      ctx.fillStyle = '#e6ecff';
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r * 0.5, 0, 6.2832); ctx.fill();
+    }
+    ctx.restore();
+
+    for (const n of nodes) {
+      if (n.type === 'future') continue;
+      const p = galaxyToScreen(n.x, n.y);
+      const isSelected = selectedId === n.id, isHovered = hoveredId === n.id;
+      const isConnected = selectedId ? (isSelected || connectedSet.has(n.id)) : true;
+      drawStar(p.x, p.y, n, selectedId ? (isConnected ? 1 : 0.22) : 1, isSelected || isHovered || (selectedId && isConnected), t);
+      if (isSelected) {
+        const R = n.r * Math.pow(cam.scale, 0.55) * 3 + 8 + (reducedMotion ? 0 : 2.5 * Math.sin(t * 2.2));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.2832); ctx.stroke();
+        ctx.globalAlpha = 0.18; ctx.beginPath(); ctx.arc(p.x, p.y, R + 7, 0, 6.2832); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawLabels(connectedSet);
+
+    if (selectedId) {
+      const names = [...connectedSet].map(id => nodeById[id].name);
+      const line = names.length <= 6 ? names.join(', ') : names.length + ' connections';
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = '400 24px "Instrument Serif", Georgia, serif';
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.95;
+      ctx.fillText(nodeById[selectedId].name, width / 2, height - 46);
+      ctx.font = '400 16px "Instrument Serif", Georgia, serif';
+      ctx.fillStyle = '#b9c6e6'; ctx.globalAlpha = 0.9;
+      ctx.fillText(line, width / 2, height - 22);
+      ctx.restore();
+    }
+    requestAnimationFrame(render);
+  }
+
+  /* ------------------------------------------------------------------------
+     8. RESIZE & BOOT
+     ------------------------------------------------------------------------ */
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initBgStars();
+    if (!selectedId) resetView(false);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  resetView(true);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
