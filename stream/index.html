@@ -91,6 +91,7 @@
   #sceneName{left:50%;bottom:30px;transform:translateX(-50%);font-size:10px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:#fff;mix-blend-mode:difference;opacity:.75;pointer-events:none;white-space:nowrap}
   #scrollHint{left:50%;bottom:64px;transform:translateX(-50%);font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:#fff;mix-blend-mode:difference;opacity:0;pointer-events:none;transition:opacity .6s;white-space:nowrap}
   #scrollHint.show{opacity:.8}
+  #caption{left:24px;bottom:82px;font-size:10px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:#fff;mix-blend-mode:difference;opacity:.85;pointer-events:none;white-space:nowrap}
 
   #menuPanel{position:fixed;top:18px;right:18px;z-index:30;width:min(320px,86vw);background:#efece4;border-radius:22px;padding:26px 28px 20px;box-shadow:0 24px 60px rgba(20,18,12,.18);transform-origin:top right;transform:scale(.6);opacity:0;visibility:hidden;transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .3s,visibility .3s}
   #menuPanel.open{transform:scale(1);opacity:1;visibility:visible}
@@ -145,6 +146,7 @@
     #soundBtn{right:16px;bottom:16px;padding:10px 13px}
     #sceneName{bottom:62px}
     #scrollHint{bottom:88px}
+    #caption{left:16px;bottom:74px}
     #scene-chapter .bio{left:6vw;bottom:12vh;font-size:14px}
     #scene-chapter .inner{left:6vw;top:59vh}
     #scene-chapter .chap{font-size:clamp(34px,10vw,44px)}
@@ -163,75 +165,27 @@
 <canvas id="gl" aria-hidden="true"></canvas>
 
 <div id="stage">
-  <!-- chapter 1 -->
-  <section class="scene" id="scene-chapter" data-beat="3.5">
-    <div class="name-top">a j c h a p a</div>
-    <div class="inner">
-      <div class="chap">Chapter 1<br><em>Nepal to Utah</em></div>
-    </div>
-    <div class="bio">
-      moved from Nepal at <b>nine</b><br>
-      Eccles School of Business, <b>2026</b><br>
-      Financial Planner II, <b>Mercer Advisors</b>
-    </div>
+  <!-- type beats -->
+  <section class="scene world light" id="scene-type1" data-beat="6.45">
+    <div class="figlab micro">the brand</div>
+    <div class="inner"><div class="bigword" style="color:#D9B45B">ajchapa</div></div>
+    <div class="meta micro">on every screen</div>
   </section>
 
-  <!-- based in -->
-  <section class="scene" id="scene-based" data-beat="4.6">
-    <div class="side l">building everywhere</div>
-    <div class="inner">
-      <div class="lines">
-        <div class="it">Based in</div>
-        <div>Murray</div>
-        <div>Utah</div>
-      </div>
-    </div>
-    <div class="side r">working days<br>Monday to Friday</div>
+  <section class="scene world dark" id="scene-type2" data-beat="13.6">
+    <div class="figlab micro">one name</div>
+    <div class="inner"><div class="bigword">the <em>brand</em></div></div>
+    <div class="meta micro">phones / papers / clothes</div>
   </section>
 
-  <!-- philosophy -->
-  <section class="scene" id="scene-philo" data-beat="5.7">
-    <div class="inner">
-      <div class="word">Shoot <em>for</em></div>
-      <div class="spacer"></div>
-      <div class="word"><em>the</em> stars</div>
-      <div class="moon">and land on the moon</div>
-    </div>
+  <section class="scene world light" id="scene-type3" data-beat="20.75">
+    <div class="figlab micro">one name</div>
+    <div class="inner"><div class="bigword"><em>everywhere</em></div></div>
+    <div class="meta micro">the city wears it</div>
   </section>
 
-  <!-- worlds -->
-  <section class="scene world light" id="scene-wall" data-beat="6.8">
-    <div class="figlab micro">Fig 1.1 — the cards</div>
-    <div class="inner"><div class="bigword">the <em>wall</em></div></div>
-    <div class="meta micro">GOAT wall / live scores / one test</div>
-  </section>
-
-  <section class="scene world light" id="scene-test" data-beat="7.9">
-    <div class="figlab micro">Fig 1.2 — the measure</div>
-    <div class="inner"><div class="bigword">the <em>test</em></div></div>
-    <div class="meta micro">Speed / Memory / Reasoning</div>
-  </section>
-
-  <section class="scene world light" id="scene-finance" data-beat="9.0">
-    <div class="figlab micro">Fig 1.3 — the craft</div>
-    <div class="inner"><div class="bigword"><em>finance</em></div></div>
-    <div class="meta micro">Mercer Advisors / Series 65 / CFP in progress</div>
-  </section>
-
-  <section class="scene world light" id="scene-utah" data-beat="10.1">
-    <div class="figlab micro">Fig 1.4 — the Saturdays</div>
-    <div class="inner"><div class="bigword"><em>utah</em></div></div>
-    <div class="meta micro">Football / 12–0 / Arlington</div>
-  </section>
-
-  <section class="scene world dark" id="scene-boards" data-beat="11.2">
-    <div class="figlab micro">Fig 1.5 — the seats</div>
-    <div class="inner"><div class="bigword">the <em>boards</em></div></div>
-    <div class="meta micro">Murray / Utah / appointed, not elected</div>
-  </section>
-
-  <!-- footer -->
-  <section class="scene" id="scene-footer" data-beat="12.4">
+  <!-- end -->
+  <section class="scene" id="scene-footer" data-beat="27.9">
     <div class="letters" aria-hidden="true">
       <span style="left:4vw;top:6vh;transform:rotate(-8deg)">a</span>
       <span style="left:22vw;top:20vh;transform:rotate(6deg)">j</span>
@@ -242,10 +196,10 @@
       <span style="left:62vw;top:52vh;transform:rotate(-6deg)">a</span>
     </div>
     <div class="inner">
-      <div class="hand">shoot for the stars,<br>and land on the moon</div>
+      <div class="hand">ajchapa</div>
     </div>
     <div class="credit">
-      ajchapa — a stream of one life · 2026<br>
+      ajchapa — the brand · 2026<br>
       all rights reserved · <button id="goTop" type="button">go top ↑</button>
     </div>
   </section>
@@ -260,7 +214,8 @@
 <button class="chrome pill on" id="soundBtn" type="button" aria-label="Toggle sound">
   <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="soundWord">Sound</span>
 </button>
-<div class="chrome" id="sceneName">figures</div>
+<div class="chrome" id="sceneName">the stream</div>
+<div class="chrome" id="caption"></div>
 <div class="chrome" id="scrollHint">scroll to speed up ↓</div>
 <div id="fps"></div>
 
@@ -291,7 +246,7 @@
 
 <!-- tutorial -->
 <div id="tutorial">
-  <p><b>It flies on its own.</b> Sit back and watch ajchapa's world go by. Scroll or drag anytime to speed up, and open the menu (top right) for the rest.</p>
+  <p><b>It flies on its own.</b> Eighty sightings of one name. Scroll or drag anytime to speed up, and open the menu (top right) for the rest.</p>
   <button id="tutorialOk" type="button">Okay</button>
 </div>
 
@@ -321,50 +276,44 @@ const RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: redu
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const TRACK=13.6;
+const TRACK=29.6;
 const wrapD=d=>{d=((d%TRACK)+TRACK)%TRACK;return d>TRACK/2?d-TRACK:d;};
 
 const BEATS=[
-  {at:0.0,name:'figures',bg:[247,244,238]},
-  {at:3.5,name:'chapter 1',bg:[247,244,238]},
-  {at:4.6,name:'based in',bg:[242,237,226]},
-  {at:5.7,name:'philosophy',bg:[250,247,240]},
-  {at:6.8,name:'the wall',bg:[23,19,13]},
-  {at:7.9,name:'the test',bg:[12,13,16]},
-  {at:9.0,name:'finance',bg:[11,41,54]},
-  {at:10.1,name:'utah',bg:[16,24,38]},
-  {at:11.2,name:'the boards',bg:[233,226,210]},
-  {at:12.4,name:'ajchapa',bg:[10,10,10]}
+  {at:0.0,name:'the stream',bg:[247,244,238]},
+  {at:6.45,name:'ajchapa',bg:[10,10,10]},
+  {at:8.6,name:'the stream',bg:[247,244,238]},
+  {at:13.6,name:'the brand',bg:[247,244,238]},
+  {at:20.75,name:'everywhere',bg:[11,41,54]},
+  {at:22.9,name:'the stream',bg:[233,226,210]},
+  {at:27.9,name:'ajchapa',bg:[10,10,10]}
 ];
 
-const PLANES=[
-  {src:'assets/portrait.webp',at:0.0,w:1.4,label:'Fig 0.1 — the portrait'},
-  {src:'assets/crown.webp',at:0.65,w:1.4,label:'Fig 0.2 — the crown',edge:true},
-  {src:'assets/himalaya.webp',at:1.3,w:1.6,label:'Fig 0.3 — the roots'},
-  {src:'assets/redrock.webp',at:1.95,w:1.6,label:'Fig 0.4 — the home'},
-  {src:'assets/finance.webp',at:2.6,w:1.5,label:'Fig 0.5 — the craft'},
-  {src:'assets/portrait.webp',at:3.5,w:1.5,x:1.75,mx:0,my:1.2,mw:0.8,noLabel:true},
-  {src:'assets/redrock-wide.webp',at:4.6,w:3.9,y:-1.78,alpha:0.95,edge:true,noLabel:true},
-  {src:'assets/star.webp',at:5.7,w:1.45,edge:true,noLabel:true},
-  {src:'assets/goatcard.webp',at:6.8,w:2.0,label:'Fig 1.1 — the cards',dark:true},
-  {src:'assets/testbars.webp',at:7.9,w:1.9,label:'Fig 1.2 — the measure',dark:true},
-  {src:'assets/finance.webp',at:9.0,w:2.1,label:'Fig 1.3 — the craft',dark:true},
-  {src:'assets/stadium.webp',at:10.1,w:2.2,label:'Fig 1.4 — the Saturdays',dark:true},
-  {src:'assets/civic.webp',at:11.2,w:2.0,label:'Fig 1.5 — the seats'}
-];
+const ORDER=["phone-01.webp", "print-01.webp", "cloth-01.webp", "place-01.webp", "prod-01.webp", "media-01.webp", "print-02.webp", "phone-02.webp", "cloth-02.webp", "logo-01.webp", "place-02.webp", "prod-02.webp", "phone-03.webp", "media-02.webp", "print-03.webp", "cloth-03.webp", "place-03.webp", "crop-cloth04.webp", "prod-03.webp", "phone-04.webp", "phone-05.webp", "print-04.webp", "cloth-04.webp", "place-04.webp", "prod-04.webp", "media-03.webp", "print-05.webp", "phone-06.webp", "cloth-05.webp", "logo-02.webp", "place-05.webp", "prod-05.webp", "phone-07.webp", "media-04.webp", "print-06.webp", "cloth-06.webp", "place-06.webp", "crop-cloth07.webp", "prod-06.webp", "phone-08.webp", "phone-09.webp", "print-07.webp", "cloth-07.webp", "place-07.webp", "prod-07.webp", "media-05.webp", "print-08.webp", "phone-10.webp", "cloth-08.webp", "logo-03.webp", "place-08.webp", "prod-08.webp", "media-06.webp", "print-09.webp", "cloth-09.webp", "place-09.webp", "crop-logo01.webp", "prod-09.webp", "print-10.webp", "cloth-10.webp", "place-10.webp", "prod-10.webp", "media-07.webp", "logo-04.webp", "media-08.webp", "crop-logo03a.webp", "logo-05.webp", "crop-logo03b.webp", "logo-06.webp", "crop-media01.webp", "crop-media05.webp", "crop-phone03.webp", "crop-phone10.webp", "crop-place01.webp", "crop-place03.webp", "crop-place07.webp", "crop-print01.webp", "crop-print04.webp", "crop-prod02.webp", "crop-prod04.webp"];
+const LABELS=["Fig 01 \u2014 the phone", "Fig 02 \u2014 the press", "Fig 03 \u2014 the clothes", "Fig 04 \u2014 the city", "Fig 05 \u2014 the goods", "Fig 06 \u2014 the cover", "Fig 07 \u2014 the press", "Fig 08 \u2014 the phone", "Fig 09 \u2014 the clothes", "Fig 10 \u2014 the mark", "Fig 11 \u2014 the city", "Fig 12 \u2014 the goods", "Fig 13 \u2014 the phone", "Fig 14 \u2014 the cover", "Fig 15 \u2014 the press", "Fig 16 \u2014 the clothes", "Fig 17 \u2014 the city", "Fig 18 \u2014 the clothes", "Fig 19 \u2014 the goods", "Fig 20 \u2014 the phone", "Fig 21 \u2014 the phone", "Fig 22 \u2014 the press", "Fig 23 \u2014 the clothes", "Fig 24 \u2014 the city", "Fig 25 \u2014 the goods", "Fig 26 \u2014 the cover", "Fig 27 \u2014 the press", "Fig 28 \u2014 the phone", "Fig 29 \u2014 the clothes", "Fig 30 \u2014 the mark", "Fig 31 \u2014 the city", "Fig 32 \u2014 the goods", "Fig 33 \u2014 the phone", "Fig 34 \u2014 the cover", "Fig 35 \u2014 the press", "Fig 36 \u2014 the clothes", "Fig 37 \u2014 the city", "Fig 38 \u2014 the clothes", "Fig 39 \u2014 the goods", "Fig 40 \u2014 the phone", "Fig 41 \u2014 the phone", "Fig 42 \u2014 the press", "Fig 43 \u2014 the clothes", "Fig 44 \u2014 the city", "Fig 45 \u2014 the goods", "Fig 46 \u2014 the cover", "Fig 47 \u2014 the press", "Fig 48 \u2014 the phone", "Fig 49 \u2014 the clothes", "Fig 50 \u2014 the mark", "Fig 51 \u2014 the city", "Fig 52 \u2014 the goods", "Fig 53 \u2014 the cover", "Fig 54 \u2014 the press", "Fig 55 \u2014 the clothes", "Fig 56 \u2014 the city", "Fig 57 \u2014 the mark", "Fig 58 \u2014 the goods", "Fig 59 \u2014 the press", "Fig 60 \u2014 the clothes", "Fig 61 \u2014 the city", "Fig 62 \u2014 the goods", "Fig 63 \u2014 the cover", "Fig 64 \u2014 the mark", "Fig 65 \u2014 the cover", "Fig 66 \u2014 the mark", "Fig 67 \u2014 the mark", "Fig 68 \u2014 the mark", "Fig 69 \u2014 the mark", "Fig 70 \u2014 the cover", "Fig 71 \u2014 the cover", "Fig 72 \u2014 the phone", "Fig 73 \u2014 the phone", "Fig 74 \u2014 the city", "Fig 75 \u2014 the city", "Fig 76 \u2014 the city", "Fig 77 \u2014 the press", "Fig 78 \u2014 the press", "Fig 79 \u2014 the goods", "Fig 80 \u2014 the goods"];
+const LANES=[-1.5,0,1.5,-0.75,0.75,0,-1.5,1.5];
+const PLANES=[];
+let _cursor=0.15;
+ORDER.forEach((f,i)=>{
+  PLANES.push({src:'assets/'+f,key:f,at:_cursor,x:LANES[i%8],y:((i*37)%5-2)*0.14,w:(i%8===4)?2.15:1.25+((i*53)%40)/100,label:LABELS[i]});
+  _cursor+=0.3;
+  if((i+1)%20===0&&i<79)_cursor+=1.15;
+});
 
 let p=parseFloat(qs.get('p')||'0')||0, target=p, prevP=p, vel=0, velN=0;
 let started=false, lastInput=performance.now(), nearestBeat=-1;
 /* auto flight: the stream moves on its own; scrolling only speeds it up */
 const AUTO_ON=qs.get('auto')!=='0';
-const AUTO_SPEED=0.16; /* beats per second: a full loop in about 85 seconds */
-let autoCur=0;
+const AUTO_STEP=0.3; /* one plane per step: burst, hold, burst — his rhythm, a touch faster */
+let autoT=0;
 let mx=0,my=0,tmx=0,tmy=0;
 
 const bgEl=document.getElementById('bg');
 const sceneNameEl=document.getElementById('sceneName');
 const hintEl=document.getElementById('scrollHint');
 const labelsWrap=document.getElementById('labels');
+const captionEl=document.getElementById('caption');
+let captionIdx=-2,lastTick=0;
 
 /* ---------- three setup ---------- */
 let renderer=null,scene=null,camera=null,glOK=false;
@@ -420,34 +369,36 @@ void main(){
   gl_FragColor=vec4(col,a);
 }`;
 
-function assetSrc(src){
-  const key=src.split('/').pop();
-  return (window.ASSETS&&window.ASSETS[key])||src;
-}
+const BLANK=(function(){const t=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1);t.needsUpdate=true;return t;})();
 function makePlane(def){
-  const loader=new THREE.TextureLoader(manager);
-  const src=assetSrc(def.src);
-  const tex=loader.load(src);
-  tex.encoding=THREE.sRGBEncoding;
-  const img=new Image(); img.src=src;
-  const aspect=()=> (img.naturalWidth&&img.naturalHeight)? img.naturalWidth/img.naturalHeight : 0.5;
   const geo=new THREE.PlaneGeometry(def.w,def.w/0.5,24,24);
   const mat=new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,
-    uniforms:{uTex:{value:tex},uVel:{value:0},uTime:{value:0},uBend:{value:0},uBlur:{value:0},uOpacity:{value:0},uDim:{value:def.dim||1},uEdge:{value:def.edge?1:0}}});
+    uniforms:{uTex:{value:BLANK},uVel:{value:0},uTime:{value:0},uBend:{value:0},uBlur:{value:0},uOpacity:{value:0},uDim:{value:1},uEdge:{value:0}}});
   const mesh=new THREE.Mesh(geo,mat);
   mesh.visible=false;
   scene.add(mesh);
-  img.onload=()=>{const a=aspect();mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(def.w,def.w/a,24,24);};
-  let labelEl=null;
-  if(!def.noLabel){
-    labelEl=document.createElement('div');
-    labelEl.className='plabel'+(def.dark?' on-dark':'');
-    labelEl.textContent=def.label||'';
-    labelsWrap.appendChild(labelEl);
-  }
-  return {def,mesh,mat,labelEl};
+  return {def,mesh,mat,tex:null,texReady:false,loading:false};
 }
-if(glOK){ PLANES.forEach(d=>planeObjs.push(makePlane(d))); }
+function ensureTex(o){
+  if(o.texReady||o.loading)return;
+  const src=(window.ASSETS||{})[o.def.key];
+  if(!src)return;
+  o.loading=true;
+  new THREE.TextureLoader().load(src,t=>{
+    t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
+    o.tex=t; o.mat.uniforms.uTex.value=t;
+    const a=t.image.width/t.image.height;
+    o.mesh.geometry.dispose();
+    o.mesh.geometry=new THREE.PlaneGeometry(o.def.w,o.def.w/a,24,24);
+    o.texReady=true; o.loading=false;
+  },undefined,()=>{o.loading=false;});
+}
+function dropTex(o){
+  if(o.tex){o.tex.dispose();o.tex=null;}
+  o.mat.uniforms.uTex.value=BLANK;
+  o.texReady=false;
+}
+if(glOK){ PLANES.forEach(d=>planeObjs.push(makePlane(d))); const lb=document.getElementById('loadbar'); if(lb)lb.textContent='ready'; }
 
 /* fallback: DOM images when WebGL is unavailable */
 const fbObjs=[];
@@ -455,12 +406,10 @@ if(!glOK){
   document.getElementById('gl').style.display='none';
   PLANES.forEach(def=>{
     const im=document.createElement('img');
-    im.src=assetSrc(def.src); im.alt='';
+    im.alt='';
     im.style.cssText='position:fixed;left:50%;top:50%;z-index:1;pointer-events:none;opacity:0;border-radius:6px;will-change:transform,opacity,filter';
     document.body.appendChild(im);
-    let labelEl=null;
-    if(!def.noLabel){labelEl=document.createElement('div');labelEl.className='plabel'+(def.dark?' on-dark':'');labelEl.textContent=def.label||'';labelsWrap.appendChild(labelEl);}
-    fbObjs.push({def,im,labelEl});
+    fbObjs.push({def,im,loaded:false});
   });
   const lb=document.getElementById('loadbar'); if(lb)lb.textContent='ready';
 }
@@ -487,7 +436,7 @@ function bgAt(pp){
     const cur=BEATS[i],nxt=BEATS[(i+1)%BEATS.length];
     const span=((nxt.at-cur.at)+TRACK)%TRACK||TRACK;
     const rel=((x-cur.at)+TRACK)%TRACK;
-    if(rel<span){a=cur;b=nxt;const t=sstep(0.25,0.75,rel/span);return [lerp(a.bg[0],b.bg[0],t),lerp(a.bg[1],b.bg[1],t),lerp(a.bg[2],b.bg[2],t)];}
+    if(rel<span){a=cur;b=nxt;const t=sstep(span-1.4,span,rel);return [lerp(a.bg[0],b.bg[0],t),lerp(a.bg[1],b.bg[1],t),lerp(a.bg[2],b.bg[2],t)];}
   }
   return a.bg;
 }
@@ -495,6 +444,7 @@ function bgAt(pp){
 /* ---------- input ---------- */
 function bump(delta){
   if(!started)return;
+  if(delta<=0)return; /* forward only, like his: scrolling up does nothing, the stream keeps flying */
   target+=delta;
   lastInput=performance.now();
   hintEl.classList.remove('show');
@@ -504,14 +454,14 @@ addEventListener('wheel',e=>{
   e.preventDefault();
   let d=e.deltaY;
   if(e.deltaMode===1)d*=33; else if(e.deltaMode===2)d*=innerHeight;
-  bump(d*0.0011);
+  bump(d*0.0016);
 },{passive:false});
 let touchY=null,touchT=0;
 addEventListener('touchstart',e=>{touchY=e.touches[0].clientY;touchT=performance.now();},{passive:true});
 addEventListener('touchmove',e=>{
   if(touchY===null)return;
   const y=e.touches[0].clientY;
-  bump((touchY-y)*0.0045);
+  bump((touchY-y)*0.006);
   touchY=y;
 },{passive:true});
 addEventListener('touchend',()=>{touchY=null;},{passive:true});
@@ -519,12 +469,12 @@ let dragY=null;
 addEventListener('pointerdown',e=>{if(e.target.closest('button,a,#menuPanel,#contactCard,#tutorial,#gate'))return;dragY=e.clientY;});
 addEventListener('pointermove',e=>{
   tmx=(e.clientX/innerWidth-0.5)*2; tmy=(e.clientY/innerHeight-0.5)*2;
-  if(dragY!==null){bump((dragY-e.clientY)*0.0038);dragY=e.clientY;}
+  if(dragY!==null){bump((dragY-e.clientY)*0.005);dragY=e.clientY;}
 });
 addEventListener('pointerup',()=>{dragY=null;});
 addEventListener('keydown',e=>{
-  if(e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '){bump(0.55);e.preventDefault();}
-  if(e.key==='ArrowUp'||e.key==='PageUp'){bump(-0.55);e.preventDefault();}
+  if(e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '){bump(0.9);e.preventDefault();}
+  if(e.key==='ArrowUp'||e.key==='PageUp'){bump(-0.9);e.preventDefault();}
   if(e.key==='Escape'){closePanels();}
 });
 
@@ -620,20 +570,30 @@ let lastFrame=performance.now();
 
 function frame(now){
   requestAnimationFrame(frame);
-  const dtMs=Math.min(100,now-lastFrame); lastFrame=now;
+  const dtMs=Math.min(250,now-lastFrame); lastFrame=now;
   if(!started){return;}
   const dt=Math.max(0.001,dtMs/1000);
-  /* auto flight: glide forward on its own; any input takes over, then auto eases back in */
+  /* auto flight: burst to the next plane, hold a beat, burst again; any input takes over, then auto eases back in */
   const panelsOpen=menuPanel.classList.contains('open')||contactCard.classList.contains('open');
-  const idle=now-lastInput>2200;
-  const autoGoal=(AUTO_ON&&!RM&&!panelsOpen&&idle)?AUTO_SPEED:0;
-  autoCur+=(autoGoal-autoCur)*(1-Math.exp(-dt/0.9));
-  target+=autoCur*dt;
-  const tau=RM?0.2:0.3;
+  const idle=now-lastInput>1400;
+  if(AUTO_ON&&!RM&&!panelsOpen&&idle){
+    autoT-=dt;
+    if(autoT<=0){
+      let step=AUTO_STEP,dwell=0.5;
+      for(const b of BEATS){
+        const dd=wrapD(b.at-target);
+        if(dd>0.02&&dd<0.32&&b.name!=='the stream'){step=dd;dwell=1.8;break;}
+      }
+      target+=step; autoT=dwell;
+    }
+  }else{
+    autoT=Math.min(autoT,0.25);
+  }
+  const tau=RM?0.14:0.16;
   p+=(target-p)*(1-Math.exp(-dt/tau));
   const inst=(p-prevP)/dt; prevP=p;
   vel+=(inst-vel)*(1-Math.exp(-dt/0.12));
-  velN=clamp(vel*0.45,-1,1);
+  velN=clamp(vel*0.35,-1,1);
   const vAbs=Math.abs(velN);
   mx+=(tmx-mx)*0.04; my+=(tmy-my)*0.04;
   const t=now/1000;
@@ -653,65 +613,66 @@ function frame(now){
   }
   if(RM&&now-lastInput>4500)hintEl.classList.add('show');
 
-  // planes (WebGL)
+  // planes
+  let nearestPlane=-1,nearestD=1e9;
   if(glOK){
     camera.position.x=mx*0.35; camera.position.y=-my*0.22;
     camera.lookAt(0,0,0);
-    planeObjs.forEach(o=>{
+    const mob=innerWidth<700;
+    planeObjs.forEach((o,i)=>{
       const d=wrapD(o.def.at-p);
-      const vis=Math.abs(d)<1.35;
+      const ad=Math.abs(d);
+      if(ad<nearestD){nearestD=ad;nearestPlane=i;}
+      if(ad<2.3)ensureTex(o);
+      if(ad>3.4)dropTex(o);
+      const vis=ad<1.7&&o.texReady;
       o.mesh.visible=vis;
-      if(o.labelEl&&!vis)o.labelEl.style.opacity='0';
       if(!vis)return;
-      const mob=innerWidth<700&&o.def.mw;
-      const z=1.7-d*6.2;
-      const x=(mob?o.def.mx:(o.def.x||0))+d*1.5;
-      const y=(mob?o.def.my:(o.def.y||0))-d*0.7;
+      const z=1.7-d*5.0;
+      const x=(mob?o.def.x*0.3:o.def.x)+d*1.1;
+      const y=o.def.y-d*0.35;
       o.mesh.position.set(x,y,z);
-      const ms=mob?o.def.mw:1;
+      const ms=mob?0.82:1;
       o.mesh.scale.set(ms,ms,1);
       o.mesh.rotation.z=d*0.05;
       o.mesh.rotation.y=-d*0.16+velN*0.12;
-      const opIn=1-sstep(0.8,1.25,Math.abs(d));
-      const opOut=d<-0.45?1-sstep(0.45,0.9,Math.abs(d)):1;
-      o.mat.uniforms.uOpacity.value=Math.min(opIn,opOut)*(o.def.alpha||1);
-      o.mat.uniforms.uBlur.value=clamp(Math.abs(d)*1.5-0.3,0,1)*0.85+vAbs*0.25;
-      o.mat.uniforms.uBend.value=clamp(Math.abs(d),0,1)*0.75+vAbs*0.5;
+      const opIn=1-sstep(1.1,1.6,ad);
+      const opOut=d<-0.35?1-sstep(0.35,0.8,ad):1;
+      o.mat.uniforms.uOpacity.value=Math.min(opIn,opOut);
+      o.mat.uniforms.uBlur.value=clamp(ad*1.1-0.25,0,1)*0.8+vAbs*0.3;
+      o.mat.uniforms.uBend.value=clamp(ad,0,1)*0.6+vAbs*0.6;
       o.mat.uniforms.uVel.value=velN*(RM?0.2:1);
       o.mat.uniforms.uTime.value=t;
-      if(o.labelEl){
-        projV.set(x,y-(o.def.w/0.5)*0.5-0.18,z).project(camera);
-        const sx=clamp((projV.x*0.5+0.5)*innerWidth,70,innerWidth-70);
-        const sy=clamp((-projV.y*0.5+0.5)*innerHeight,46,innerHeight-112);
-        o.labelEl.style.left=sx+'px'; o.labelEl.style.top=sy+'px';
-        o.labelEl.style.opacity=String(Math.min(opIn,opOut)*0.9);
-      }
     });
     renderer.render(scene,camera);
   }else{
-    fbObjs.forEach(o=>{
+    const mob=innerWidth<700;
+    fbObjs.forEach((o,i)=>{
       const d=wrapD(o.def.at-p);
-      const vis=Math.abs(d)<1.3;
-      if(!vis){o.im.style.opacity='0';if(o.labelEl)o.labelEl.style.opacity='0';return;}
-      const mob=innerWidth<700&&o.def.mw;
-      const sc=1/(0.55+Math.abs(d)*1.1);
-      const wpx=o.def.w*innerHeight*0.27*sc*(mob?o.def.mw:1);
+      const ad=Math.abs(d);
+      if(ad<nearestD){nearestD=ad;nearestPlane=i;}
+      if(ad<2.3&&!o.loaded){const s2=(window.ASSETS||{})[o.def.key];if(s2){o.im.src=s2;o.loaded=true;}}
+      const vis=ad<1.7&&o.loaded;
+      if(!vis){o.im.style.opacity='0';return;}
+      const sc=1/(0.55+ad*1.1);
+      const wpx=o.def.w*innerHeight*0.27*sc*(mob?0.82:1);
       o.im.style.width=wpx+'px';
       o.im.style.height='auto';
-      const x=(mob?o.def.mx*innerWidth*0.16:(o.def.x||0)*innerWidth*0.16)+d*innerWidth*0.3;
-      const y=-(mob?o.def.my:(o.def.y||0))*innerHeight*0.14-d*innerHeight*0.2;
-      const opIn=1-sstep(0.8,1.25,Math.abs(d));
-      const opOut=d<-0.45?1-sstep(0.45,0.9,Math.abs(d)):1;
-      const op=Math.min(opIn,opOut)*(o.def.alpha||1);
+      const x=(mob?o.def.x*0.3:o.def.x)*innerWidth*0.16+d*innerWidth*0.3;
+      const y=-o.def.y*innerHeight*0.14-d*innerHeight*0.2;
+      const opIn=1-sstep(1.1,1.6,ad);
+      const opOut=d<-0.35?1-sstep(0.35,0.8,ad):1;
+      const op=Math.min(opIn,opOut);
       o.im.style.opacity=String(op);
       o.im.style.transform='translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px)) rotate('+(d*3)+'deg)';
-      o.im.style.filter='blur('+(clamp(Math.abs(d)*1.5-0.3,0,1)*7+vAbs*4)+'px)';
-      if(o.labelEl){
-        o.labelEl.style.left=(innerWidth/2+x)+'px';
-        o.labelEl.style.top=clamp(innerHeight/2+y+o.im.offsetHeight/2+14,46,innerHeight-112)+'px';
-        o.labelEl.style.opacity=String(op*0.9);
-      }
+      o.im.style.filter='blur('+(clamp(ad*1.1-0.25,0,1)*7+vAbs*4)+'px)';
     });
+  }
+  // caption + tick
+  if(nearestPlane!==captionIdx){
+    captionIdx=nearestPlane;
+    captionEl.textContent=nearestPlane>=0?PLANES[nearestPlane].label:'';
+    if(started&&vAbs>0.06&&now-lastTick>110){lastTick=now;Sound.tick();}
   }
 
   // DOM scenes
@@ -771,6 +732,7 @@ function start(){
   stageEl.style.opacity='1'; glEl.style.opacity='1';
   setTimeout(()=>{if(started)hintEl.classList.add('show');},1400);
   setTimeout(()=>{tutorial.classList.add('show');},800);
+  setTimeout(()=>{const s3=document.createElement('script');s3.src='assets/assets-late.js';document.body.appendChild(s3);},500);
   setTimeout(()=>{tutorial.classList.remove('show');},9800);
 }
 
