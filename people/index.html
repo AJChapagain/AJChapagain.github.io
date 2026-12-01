@@ -681,7 +681,10 @@ PEOPLE.forEach(p => { p.connections = ['ajchapa']; });
   function drawLabels(connectedSet) {
     const isMobile = width < 600;
     const baseScale = fitScale();
-    const zoomReveal = isMobile ? clamp((cam.scale - baseScale * 1.12) / (baseScale * 0.55), 0, 1) : 1;
+    // Mobile: every name shows from the start, small, and grows as you zoom in,
+    // so people see everyone at a glance and learn they can zoom. Only ajchapa
+    // stands out, subtly (a touch bigger, gold). Beckham is treated like everyone else.
+    const zoomF = isMobile ? clamp(cam.scale / baseScale, 1, 2.4) : 1;
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -694,22 +697,14 @@ PEOPLE.forEach(p => { p.connections = ['ajchapa']; });
       if (n.type === 'future' || !n.name) continue;
       const isSelected = selectedId === n.id, isHovered = hoveredId === n.id;
       const isConnected = selectedId ? (isSelected || connectedSet.has(n.id)) : true;
-      const alwaysVisible = !isMobile || n.id === 'ajchapa' || n.id === 'beckham';
-
-      let alpha;
-      if (selectedId) {
-        alpha = isConnected ? 1 : (alwaysVisible ? 0.2 : 0.2 * zoomReveal);
-      } else {
-        alpha = alwaysVisible ? 0.92 : 0.92 * zoomReveal;
-      }
-      if (alpha < 0.02) continue;
+      const alpha = selectedId ? (isConnected ? 1 : 0.2) : 0.92;
 
       const p = galaxyToScreen(n.x, n.y);
       const size = isMobile
-        ? (n.type === 'core' ? 20 : (n.isFirst ? 14 : 13))
+        ? (n.type === 'core' ? 17 * zoomF : 11 * zoomF)
         : (n.type === 'core' ? 27 : (n.isFirst ? 18 : 16.5));
       const off = isMobile
-        ? n.r * Math.pow(cam.scale, 0.55) * 1.25 + (n.type === 'core' ? 14 : 9)
+        ? n.r * Math.pow(cam.scale, 0.55) * 1.25 + size * 0.55
         : n.r * Math.pow(cam.scale, 0.55) * 1.4 + (n.type === 'core' ? 20 : 13);
 
       ctx.globalAlpha = alpha;
