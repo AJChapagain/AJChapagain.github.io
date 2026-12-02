@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe9a8" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#f3c95c" stop-opacity="0.55"/>
+      <stop offset="70%" stop-color="#d9a13b" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#d9a13b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ice" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="30%" stop-color="#eaf6ff"/>
+      <stop offset="62%" stop-color="#b9ddff"/>
+      <stop offset="85%" stop-color="#7fb2e8"/>
+      <stop offset="100%" stop-color="#5b8fd6"/>
+    </radialGradient>
+    <linearGradient id="goldg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe9a8"/>
+      <stop offset="55%" stop-color="#e8b64c"/>
+      <stop offset="100%" stop-color="#c98f2e"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="url(#halo)"/>
+  <polygon points="158.5,14.0 143.0,102.0 211.4,44.6 154.0,113.0 242.0,97.5 158.0,128.0 242.0,158.5 154.0,143.0 211.4,211.4 143.0,154.0 158.5,242.0 128.0,158.0 97.5,242.0 113.0,154.0 44.6,211.4 102.0,143.0 14.0,158.5 98.0,128.0 14.0,97.5 102.0,113.0 44.6,44.6 113.0,102.0 97.5,14.0 128.0,98.0" fill="url(#goldg)" opacity="0.9" filter="url(#soft)"/>
+  <polygon points="128.0,16.0 136.8,95.2 184.0,31.0 152.0,104.0 225.0,72.0 160.8,119.2 240.0,128.0 160.8,136.8 225.0,184.0 152.0,152.0 184.0,225.0 136.8,160.8 128.0,240.0 119.2,160.8 72.0,225.0 104.0,152.0 31.0,184.0 95.2,136.8 16.0,128.0 95.2,119.2 31.0,72.0 104.0,104.0 72.0,31.0 119.2,95.2" fill="url(#ice)"/>
+  <polygon points="128.0,70.0 133.2,108.7 157.0,77.8 142.1,113.9 178.2,99.0 147.3,122.8 186.0,128.0 147.3,133.2 178.2,157.0 142.1,142.1 157.0,178.2 133.2,147.3 128.0,186.0 122.8,147.3 99.0,178.2 113.9,142.1 77.8,157.0 108.7,133.2 70.0,128.0 108.7,122.8 77.8,99.0 113.9,113.9 99.0,77.8 122.8,108.7" fill="#ffffff" opacity="0.95"/>
+  <circle cx="128" cy="128" r="16" fill="#ffffff"/>
+</svg>
