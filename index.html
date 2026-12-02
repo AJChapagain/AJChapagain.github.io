@@ -107,6 +107,10 @@
     }
     .link-row:hover .link-arrow { transform: translate(3px, -3px); color: var(--text-main); }
     .link-row:last-child:hover .link-arrow { transform: translate(4px, 0px); }
+    .link-row.disabled { pointer-events: none; cursor: default; }
+    .link-row.disabled .link-name,
+    .link-row.disabled .link-handle { text-decoration: line-through; }
+    .link-row.disabled .link-arrow { opacity: 0.25; }
 
     .link-left  { display: flex; align-items: center; gap: 14px; }
     .link-index { font-size: 11px; font-family: var(--mono); color: #cccccc; width: 20px; }
@@ -239,7 +243,7 @@
               </svg>
             </span>
           </a>
-          <a class="link-row" href="people">
+          <a class="link-row disabled" aria-disabled="true">
             <div class="link-left">
               <span class="link-index">03</span>
               <div>
