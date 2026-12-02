@@ -326,6 +326,10 @@
       gap: 7px;
     }
 
+    .archive-thumb:last-child {
+      grid-column: span 3;
+    }
+
     .archive-thumb {
       height: 36px;
       border-radius: 6px;
@@ -1338,40 +1342,37 @@
       </div>
 
       <!-- ================================================================
-           2. PHOTO ARCHIVE (Mid-Left)
+           2. ARCHIVE (Mid-Left)
            ================================================================ -->
       <div id="node-archive" class="node" data-node="archive">
         <div class="node-head">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: var(--teal);"></span>
-            <span class="node-title">Photo Archive</span>
+            <span class="node-title">Archive</span>
           </div>
-          <span class="node-badge teal">12 assets</span>
+          <span class="node-badge teal">7 frames</span>
         </div>
         <div class="archive-grid" id="archive-grid"></div>
       </div>
 
       <!-- ================================================================
-           3. PUBLIC PROFILES (Bottom-Left)
+           3. PROFILES (Bottom-Left)
            ================================================================ -->
       <div id="node-profiles" class="node" data-node="profiles">
         <div class="node-head" style="margin-bottom: 4px;">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: var(--blue);"></span>
-            <span class="node-title">Public Profiles</span>
+            <span class="node-title">Profiles</span>
           </div>
           <span class="node-badge">Live sync</span>
         </div>
         <div class="profile-row">
           <div class="profile-icon pro">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2"></rect>
-              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
-            </svg>
+            <span style="font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800; font-size: 13px; color: #fff; line-height: 1;">in</span>
           </div>
           <div class="profile-meta">
-            <span class="profile-name">Professional</span>
-            <span class="profile-sub">Experience &amp; links</span>
+            <span class="profile-name">LinkedIn</span>
+            <span class="profile-sub">/aj-chapagain</span>
           </div>
         </div>
         <div class="profile-row">
@@ -1383,20 +1384,20 @@
             </svg>
           </div>
           <div class="profile-meta">
-            <span class="profile-name">Photography</span>
-            <span class="profile-sub">Visual highlights</span>
+            <span class="profile-name">Instagram</span>
+            <span class="profile-sub">@ajchapaverse</span>
           </div>
         </div>
       </div>
 
       <!-- ================================================================
-           4. REVIEW BOARD (Top-Center)
+           4. THE BOARD (Top-Center)
            ================================================================ -->
       <div id="node-board" class="node" data-node="board">
         <div class="node-head">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: #f4f4f6;"></span>
-            <span class="node-title">Review Board</span>
+            <span class="node-title">The Board</span>
           </div>
           <span class="node-badge" id="vote-badge">0 / 3</span>
         </div>
@@ -1442,13 +1443,13 @@
       </div>
 
       <!-- ================================================================
-           5. OWNER STUDIO (Upper-Mid-Center)
+           5. ADMIN (Upper-Mid-Center)
            ================================================================ -->
       <div id="node-owner" class="node" data-node="owner">
         <div class="node-head">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: var(--gold-bright); box-shadow: 0 0 8px var(--gold);"></span>
-            <span class="node-title" style="color: var(--gold-bright);">Owner Studio</span>
+            <span class="node-title" style="color: var(--gold-bright);">Admin</span>
           </div>
           <span class="node-badge gold" id="owner-badge">Ready</span>
         </div>
@@ -1465,11 +1466,11 @@
               <div class="metric-track"><div class="metric-fill" id="bar-layout"></div></div>
             </div>
             <div class="metric-row">
-              <div class="metric-label"><span>Portrait &amp; polish</span><span id="m-polish">20%</span></div>
+              <div class="metric-label"><span>Photo &amp; polish</span><span id="m-polish">20%</span></div>
               <div class="metric-track"><div class="metric-fill" id="bar-polish"></div></div>
             </div>
             <div class="metric-row">
-              <div class="metric-label"><span>Build package</span><span id="m-build">15%</span></div>
+              <div class="metric-label"><span>Card build</span><span id="m-build">15%</span></div>
               <div class="metric-track"><div class="metric-fill" id="bar-build"></div></div>
             </div>
           </div>
@@ -1477,24 +1478,24 @@
       </div>
 
       <!-- ================================================================
-           6. HOMEPAGE HUB (Lower-Mid-Center)
+           6. HOMEPAGE (Lower-Mid-Center)
            ================================================================ -->
       <div id="node-hub" class="node" data-node="hub">
         <div class="node-head" style="margin-bottom: 9px;">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: var(--gold);"></span>
-            <span class="node-title">Homepage Hub</span>
+            <span class="node-title">Homepage</span>
           </div>
           <span class="node-badge">Entry point</span>
         </div>
         <div class="hub-inner">
           <div class="hub-orb"></div>
           <div class="hub-copy">
-            <div class="hub-desc">Routes visitors, syncs public feeds &amp; submits nominations.</div>
+            <div class="hub-desc">Routes visitors to instagram, linkedin, the archive, and the wall.</div>
             <div class="hub-pills">
-              <span class="mini-pill">Profiles</span>
-              <span class="mini-pill">Sign-ins</span>
-              <span class="mini-pill">Nominations</span>
+              <span class="mini-pill">instagram</span>
+              <span class="mini-pill">linkedin</span>
+              <span class="mini-pill">the wall</span>
             </div>
           </div>
         </div>
@@ -1528,13 +1529,13 @@
       </div>
 
       <!-- ================================================================
-           8. CODE HOST (Top-Right-Middle)
+           8. GITHUB (Top-Right-Middle)
            ================================================================ -->
       <div id="node-code" class="node" data-node="code">
         <div class="node-head">
           <div class="node-title-wrap">
             <span class="status-dot" style="background: var(--teal-muted);"></span>
-            <span class="node-title">Code Host</span>
+            <span class="node-title">GitHub</span>
           </div>
           <div class="badge-group">
             <span class="node-badge" id="code-badge">git</span>
@@ -1578,23 +1579,23 @@
           <div class="fb-row" id="fb-scores-row">
             <div class="fb-row-top">
               <span class="fb-row-title">Firestore: scores</span>
-              <span class="node-badge" id="fb-scores-badge">142</span>
+              <span class="node-badge" id="fb-scores-badge">11</span>
             </div>
-            <span class="fb-row-sub">Verified test results &amp; unlock triggers</span>
+            <span class="fb-row-sub">Test scores unlock cards</span>
           </div>
           <div class="fb-row" id="fb-members-row">
             <div class="fb-row-top">
               <span class="fb-row-title">Members: login codes</span>
               <span class="node-badge" id="fb-members-badge">Ready</span>
             </div>
-            <span class="fb-row-sub">Access tokens &amp; session verification</span>
+            <span class="fb-row-sub">4-digit sign-in codes</span>
           </div>
           <div class="fb-row" id="fb-requests-row">
             <div class="fb-row-top">
-              <span class="fb-row-title">Requests inbox</span>
+              <span class="fb-row-title">Requests</span>
               <span class="node-badge" id="fb-requests-badge">Queue</span>
             </div>
-            <span class="fb-row-sub">Stored nominations for the Board</span>
+            <span class="fb-row-sub">Nominations sent to the Board</span>
           </div>
         </div>
       </div>
@@ -1692,11 +1693,11 @@
       const STEP_FOCUS = [
         { x: 350, y: 280 },  // 01 Arrive (Domain -> Hub)
         { x: 520, y: 310 },  // 02 Nominate (Hub -> Board + Firebase)
-        { x: 540, y: 170 },  // 03 Review (Review Board)
-        { x: 540, y: 170 },  // 04 Approve (Review Board)
-        { x: 390, y: 315 },  // 05 Build (Archive -> Owner Studio)
-        { x: 760, y: 235 },  // 06 Deploy (Owner -> Code Host)
-        { x: 1090, y: 265 }, // 07 Publish (Code Host -> The Wall)
+        { x: 540, y: 170 },  // 03 Review (The Board)
+        { x: 540, y: 170 },  // 04 Approve (The Board)
+        { x: 390, y: 315 },  // 05 Build (Archive -> Admin)
+        { x: 760, y: 235 },  // 06 Deploy (Admin -> GitHub)
+        { x: 1090, y: 265 }, // 07 Publish (GitHub -> The Wall)
         { x: 860, y: 540 }   // 08 Sync (Test -> Firebase -> The Wall)
       ];
 
@@ -1787,7 +1788,7 @@
         'linear-gradient(135deg, #164e63, #5eead4)'
       ];
       const archiveThumbs = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 7; i++) {
         const el = document.createElement('div');
         el.className = 'archive-thumb';
         el.style.background = archiveGradients[i % archiveGradients.length];
@@ -1981,7 +1982,7 @@
       let lastNow = performance.now();
 
       // Persistent Firestore score counter (ticks up +1 each time Sync writes a score)
-      let firestoreScoreCount = 142;
+      let firestoreScoreCount = 11;
       let scoreIncrementedThisCycle = false;
 
       // First-pass guided spotlight: dims inactive nodes until the first full loop completes
@@ -2304,7 +2305,7 @@
           boardStatusPill.textContent = 'IDLE';
         }
 
-        // --- STEP 05: BUILD (6.6s -> 8.6s) + Archive Photo flying into Owner Studio ---
+        // --- STEP 05: BUILD (6.6s -> 8.6s) + Archive photo flying into Admin ---
         const isCrafting = ct >= 6.6 && ct < 8.6;
         const craftU = isCrafting ? clamp01((ct - 6.8) / 1.55) : (ct >= 8.6 && ct < 9.3 ? 1 : 0);
         studioCard.classList.toggle('crafting', isCrafting);
