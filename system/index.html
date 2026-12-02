@@ -148,6 +148,31 @@
       opacity: 0.36;
     }
 
+    /* First-pass guided spotlight: darkens inactive parts so the eye follows the flow */
+    body.guided-pass .node {
+      transition: border-color 0.45s ease, box-shadow 0.45s ease, opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s ease;
+    }
+
+    body.guided-pass .node.tour-unseen {
+      opacity: 0.16;
+    }
+
+    body.guided-pass .node.tour-visited {
+      opacity: 0.36;
+    }
+
+    body.guided-pass .node.tour-focus {
+      opacity: 1;
+    }
+
+    body.guided-pass .wire-base {
+      stroke: rgba(255, 255, 255, 0.045);
+    }
+
+    body.guided-pass .wire-active:not(.lit) {
+      opacity: 0.08;
+    }
+
     .node-head {
       display: flex;
       align-items: center;
@@ -1232,7 +1257,7 @@
     }
   </style>
 </head>
-<body class="intro-active">
+<body class="intro-active guided-pass">
   <div id="intro-overlay">
     <p class="intro-line" id="intro-line"></p>
     <div class="intro-trace"><span class="intro-pulse"></span></div>
@@ -1959,6 +1984,11 @@
       let firestoreScoreCount = 142;
       let scoreIncrementedThisCycle = false;
 
+      // First-pass guided spotlight: dims inactive nodes until the first full loop completes
+      let introDismissed = false;
+      let guidedFirstPass = true;
+      const visitedNodes = new Set();
+
       function jumpToStep(idx) {
         if (STEP_STARTS[idx] !== undefined) {
           ceremonyTime = STEP_STARTS[idx] + 0.04;
@@ -2075,11 +2105,18 @@
         const dt = rawDt * speed;
         elapsed += dt;
 
-        if (isPlaying) {
+        if (isPlaying && introDismissed) {
           const prevCt = ceremonyTime;
           ceremonyTime = (ceremonyTime + dt) % DURATION;
           if (ceremonyTime < prevCt) {
             scoreIncrementedThisCycle = false;
+            if (guidedFirstPass) {
+              guidedFirstPass = false;
+              document.body.classList.remove('guided-pass');
+              Object.keys(nodes).forEach(function (k) {
+                nodes[k].classList.remove('tour-unseen', 'tour-visited', 'tour-focus');
+              });
+            }
           }
         }
 
@@ -2156,6 +2193,37 @@
         nodes.wall.classList.toggle('active', step === 6 || (step === 7 && ct >= 13.35));
         nodes.test.classList.toggle('active-amber', step === 7 && ct < 13.15);
         nodes.firebase.classList.toggle('active-amber', step === 1 || step === 2 || (step === 7 && ct >= 12.6));
+
+        // First-pass guided spotlight: illuminate only the active nodes of the current step
+        if (guidedFirstPass) {
+          let focusKeys = [];
+          if (step === 0) {
+            focusKeys = ct > 1.15 ? ['domain', 'code', 'hub', 'profiles', 'firebase'] : ['domain', 'code', 'hub'];
+          } else if (step === 1) {
+            focusKeys = ['hub', 'board', 'firebase'];
+          } else if (step === 2) {
+            focusKeys = ['board', 'firebase'];
+          } else if (step === 3) {
+            focusKeys = ct >= 6.2 ? ['board', 'owner'] : ['board'];
+          } else if (step === 4) {
+            focusKeys = ['owner', 'archive'];
+          } else if (step === 5) {
+            focusKeys = ct >= 9.55 ? ['owner', 'code', 'domain'] : ['owner', 'code'];
+          } else if (step === 6) {
+            focusKeys = ['code', 'wall'];
+          } else {
+            focusKeys = ['test', 'firebase', 'wall'];
+          }
+          for (let i = 0; i < focusKeys.length; i++) visitedNodes.add(focusKeys[i]);
+
+          Object.keys(nodes).forEach(function (k) {
+            const isFocus = focusKeys.indexOf(k) !== -1;
+            const isVisited = visitedNodes.has(k);
+            nodes[k].classList.toggle('tour-focus', isFocus);
+            nodes[k].classList.toggle('tour-visited', !isFocus && isVisited);
+            nodes[k].classList.toggle('tour-unseen', !isFocus && !isVisited);
+          });
+        }
 
         wires.domainCode.classList.toggle('lit', (ct >= 0.2 && ct < 1.55) || deployDomainPulse);
         wires.domainHub.classList.toggle('lit', ct >= 0.45 && ct < 1.8);
@@ -2412,7 +2480,6 @@
         introLine.appendChild(group);
       }
 
-      let introDismissed = false;
       function dismissIntro() {
         if (introDismissed) return;
         introDismissed = true;
