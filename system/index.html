@@ -1,0 +1,2435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ajchapa · system</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root {
+      --bg: #0a0a0d;
+      --surface: rgba(19, 19, 24, 0.92);
+      --surface-elevated: rgba(26, 26, 33, 0.96);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #f4f4f6;
+      --muted: #8c8c99;
+      --gold: #d9b45b;
+      --gold-bright: #f3d789;
+      --gold-soft: rgba(217, 180, 91, 0.16);
+      --blue: #3b82f6;
+      --pink: #ec4899;
+      --amber: #f59e0b;
+      --orange: #fb923c;
+      --teal: #2dd4bf;
+      --teal-muted: #45a8a3;
+      --green: #34d399;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% 44%, rgba(217, 180, 91, 0.055) 0%, transparent 56%),
+        radial-gradient(rgba(255, 255, 255, 0.072) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #stage {
+      position: relative;
+      width: 1420px;
+      height: 720px;
+      transform-origin: center center;
+      flex-shrink: 0;
+      will-change: transform;
+    }
+
+    /* ======================================================================
+       SVG CONNECTOR LAYER
+       ====================================================================== */
+    #wires {
+      position: absolute;
+      inset: 0;
+      width: 1420px;
+      height: 720px;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .wire-base {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.095);
+      stroke-width: 1.5;
+      transition: stroke 0.3s ease, opacity 0.3s ease;
+    }
+
+    .wire-active {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      opacity: 0.22;
+      transition: opacity 0.35s ease, stroke-width 0.35s ease;
+    }
+
+    .wire-active.lit {
+      opacity: 0.94;
+      stroke-width: 2.4;
+    }
+
+    /* ======================================================================
+       GLASSY ARCHITECTURAL NODE CARDS
+       ====================================================================== */
+    .node {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      padding: 13px 15px;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease, opacity 0.3s ease, transform 0.3s ease;
+      cursor: pointer;
+    }
+
+    .node:hover {
+      border-color: var(--border-strong);
+    }
+
+    .node.active {
+      border-color: rgba(217, 180, 91, 0.65);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(217, 180, 91, 0.22),
+        0 0 28px rgba(217, 180, 91, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .node.active-teal {
+      border-color: rgba(45, 212, 191, 0.55);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.55),
+        0 0 24px rgba(45, 212, 191, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .node.active-amber {
+      border-color: rgba(245, 158, 11, 0.65);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.55),
+        0 0 26px rgba(245, 158, 11, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .node.dimmed {
+      opacity: 0.36;
+    }
+
+    .node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 11px;
+    }
+
+    .node-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .node-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .badge-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .node-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 2px 7px;
+      border-radius: 999px;
+      transition: color 0.3s ease, border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+      white-space: nowrap;
+    }
+
+    .node-badge.gold {
+      color: var(--gold-bright);
+      background: rgba(217, 180, 91, 0.14);
+      border-color: rgba(217, 180, 91, 0.38);
+    }
+
+    .node-badge.teal {
+      color: #7eece2;
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.32);
+    }
+
+    .node-badge.amber {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.42);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+    }
+
+    .node-badge.green {
+      color: #6ee7b7;
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.42);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.28);
+    }
+
+    /* ======================================================================
+       1. DOMAIN NODE (Top-Left)
+       ====================================================================== */
+    #node-domain {
+      left: 34px;
+      top: 38px;
+      width: 260px;
+      height: 184px;
+    }
+
+    .mini-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.055);
+      font-size: 11px;
+    }
+
+    .mini-row-key {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .mini-row-val {
+      color: var(--text);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .dns-chips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dns-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      padding: 1.5px 5.5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--muted);
+      transition: all 0.25s ease;
+    }
+
+    .dns-chip.lit {
+      background: rgba(217, 180, 91, 0.2);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 10px rgba(217, 180, 91, 0.45);
+    }
+
+    /* ======================================================================
+       2. PHOTO ARCHIVE (Mid-Left)
+       ====================================================================== */
+    #node-archive {
+      left: 34px;
+      top: 244px;
+      width: 260px;
+      height: 220px;
+    }
+
+    .archive-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .archive-thumb {
+      height: 36px;
+      border-radius: 6px;
+      border: 1px solid rgba(69, 168, 163, 0.28);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .archive-thumb::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.25), transparent 65%);
+    }
+
+    .archive-thumb.sending {
+      transform: scale(1.07);
+      border-color: #7eece2;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.55);
+      z-index: 2;
+    }
+
+    /* ======================================================================
+       3. PUBLIC PROFILES (Bottom-Left)
+       ====================================================================== */
+    #node-profiles {
+      left: 34px;
+      top: 486px;
+      width: 260px;
+      height: 204px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .profile-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .profile-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .profile-icon.pro {
+      background: linear-gradient(135deg, #2563eb, #1e3a8a);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    .profile-icon.photo {
+      background: linear-gradient(135deg, #7c3aed, #db2777 55%, #f59e0b);
+      box-shadow: 0 4px 14px rgba(219, 39, 119, 0.32);
+    }
+
+    .profile-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .profile-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .profile-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    /* ======================================================================
+       4. REVIEW BOARD (Top-Center)
+       ====================================================================== */
+    #node-board {
+      left: 368px;
+      top: 48px;
+      width: 330px;
+      height: 162px;
+    }
+
+    .board-seats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 11px;
+    }
+
+    .seat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 6px 7px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: border-color 0.35s ease, background 0.35s ease, transform 0.35s ease;
+    }
+
+    .seat.reviewing {
+      border-color: rgba(244, 244, 246, 0.28);
+      transform: translateY(-2px);
+    }
+
+    .seat.voted {
+      border-color: rgba(217, 180, 91, 0.65);
+      background: rgba(217, 180, 91, 0.1);
+    }
+
+    .seat-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s ease, background 0.3s ease;
+    }
+
+    .seat.voted .seat-avatar {
+      border-color: var(--gold-bright);
+      background: rgba(217, 180, 91, 0.24);
+    }
+
+    .seat-check {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: transparent;
+      transition: all 0.3s ease;
+    }
+
+    .seat.voted .seat-check {
+      background: var(--gold);
+      color: #0b0b0e;
+      box-shadow: 0 0 10px rgba(217, 180, 91, 0.65);
+    }
+
+    .board-bar {
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 11px;
+      color: var(--muted);
+      transition: all 0.35s ease;
+    }
+
+    .board-bar.approved {
+      border-color: rgba(217, 180, 91, 0.45);
+      background: rgba(217, 180, 91, 0.12);
+      color: var(--gold-bright);
+    }
+
+    /* ======================================================================
+       5. OWNER STUDIO (Upper-Mid-Center — Warm Gold Signature)
+       ====================================================================== */
+    #node-owner {
+      left: 368px;
+      top: 234px;
+      width: 330px;
+      height: 158px;
+      border-color: rgba(217, 180, 91, 0.26);
+      background: linear-gradient(160deg, rgba(32, 27, 18, 0.92), rgba(18, 18, 22, 0.95));
+    }
+
+    .studio-body {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .card-wireframe {
+      width: 80px;
+      height: 98px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(217, 180, 91, 0.35);
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      transition: all 0.35s ease;
+      flex-shrink: 0;
+    }
+
+    .card-wireframe.crafting {
+      border-color: var(--gold-bright);
+      background: linear-gradient(155deg, rgba(217, 180, 91, 0.22), rgba(20, 18, 15, 0.9));
+      box-shadow: 0 0 22px rgba(217, 180, 91, 0.3);
+      transform: scale(1.04);
+    }
+
+    .wf-photo {
+      height: 44px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, rgba(217, 180, 91, 0.22), rgba(255, 255, 255, 0.06));
+      transition: background 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    .card-wireframe.crafting .wf-photo {
+      background: linear-gradient(135deg, #f3d789, #b9892f);
+    }
+
+    .card-wireframe.photo-loaded .wf-photo {
+      background: linear-gradient(135deg, #5eead4, #d9b45b);
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.45);
+    }
+
+    .wf-line {
+      height: 4.5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      transition: background 0.3s ease;
+    }
+
+    .card-wireframe.crafting .wf-line {
+      background: rgba(255, 244, 214, 0.72);
+    }
+
+    .wf-star {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      color: var(--gold-bright);
+      opacity: 0.35;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .card-wireframe.crafting .wf-star {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+
+    .studio-metrics {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .metric-track {
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .metric-fill {
+      height: 100%;
+      width: 24%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ======================================================================
+       6. HOMEPAGE HUB (Lower-Mid-Center)
+       ====================================================================== */
+    #node-hub {
+      left: 368px;
+      top: 416px;
+      width: 330px;
+      height: 118px;
+    }
+
+    .hub-inner {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .hub-orb {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      position: relative;
+      flex-shrink: 0;
+      background: radial-gradient(circle at 35% 32%, #fff8e3 0%, #e5be62 52%, #7d5b1a 100%);
+      box-shadow: 0 0 22px rgba(217, 180, 91, 0.42);
+    }
+
+    .hub-orb::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 1px dashed rgba(217, 180, 91, 0.42);
+      animation: slowSpin 16s linear infinite;
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .hub-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hub-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    .hub-pills {
+      display: flex;
+      gap: 5px;
+    }
+
+    .mini-pill {
+      font-size: 9.5px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: #c8c8d4;
+    }
+
+    /* ======================================================================
+       7. THE TEST NODE (Bottom-Center)
+       ====================================================================== */
+    #node-test {
+      left: 368px;
+      top: 556px;
+      width: 330px;
+      height: 134px;
+    }
+
+    .test-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .test-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #f59e0b, #f3d789);
+      transition: width 0.2s linear;
+    }
+
+    /* ======================================================================
+       8. CODE HOST (Top-Right-Middle)
+       ====================================================================== */
+    #node-code {
+      left: 762px;
+      top: 66px;
+      width: 264px;
+      height: 292px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .git-graph {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .git-node {
+      transition: fill 0.3s ease, r 0.3s ease;
+    }
+
+    .git-ring {
+      fill: none;
+      stroke: var(--gold-bright);
+      stroke-width: 1.5;
+      opacity: 0;
+      transform-origin: 96px 46px;
+      transition: opacity 0.35s ease;
+    }
+
+    .git-ring.deploying {
+      opacity: 0.85;
+      animation: deployPulse 1.05s ease-out infinite;
+    }
+
+    @keyframes deployPulse {
+      0% { transform: scale(0.75); opacity: 0.9; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+
+    /* ======================================================================
+       9. FIREBASE NODE (Bottom-Right-Middle)
+       ====================================================================== */
+    #node-firebase {
+      left: 762px;
+      top: 384px;
+      width: 264px;
+      height: 306px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fb-rows {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .fb-row {
+      padding: 11px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .fb-row.pulsing {
+      border-color: rgba(245, 158, 11, 0.58);
+      background: rgba(245, 158, 11, 0.09);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.16);
+    }
+
+    .fb-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .fb-row-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .fb-row-sub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* ======================================================================
+       10. HALL OF FAME WALL (Far Right)
+       ====================================================================== */
+    #node-wall {
+      left: 1084px;
+      top: 66px;
+      width: 302px;
+      height: 624px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .wall-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .wall-tile {
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .wall-tile-top {
+      height: 55%;
+      border-radius: 4px;
+      opacity: 0.88;
+      transition: opacity 0.45s ease;
+    }
+
+    .wall-tile-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: opacity 0.45s ease;
+    }
+
+    .wall-tile-bar {
+      height: 3.5px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .wall-tile-star {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      font-size: 8px;
+      color: var(--gold-bright);
+      opacity: 0.72;
+      transition: opacity 0.45s ease;
+    }
+
+    .wall-tile-lock {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(245, 158, 11, 0.72);
+      opacity: 1;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .wall-tile.empty,
+    .wall-tile.locked {
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+    }
+
+    .wall-tile.locked {
+      border-color: rgba(245, 158, 11, 0.36);
+      background: rgba(245, 158, 11, 0.03);
+    }
+
+    .wall-tile.empty .wall-tile-top,
+    .wall-tile.empty .wall-tile-lines,
+    .wall-tile.empty .wall-tile-star,
+    .wall-tile.locked .wall-tile-top,
+    .wall-tile.locked .wall-tile-lines,
+    .wall-tile.locked .wall-tile-star {
+      opacity: 0;
+    }
+
+    .wall-tile.ignited {
+      border-style: solid;
+      border-color: var(--gold-bright);
+      background: linear-gradient(155deg, rgba(217, 180, 91, 0.34), rgba(24, 20, 14, 0.94));
+      box-shadow: 0 0 22px rgba(217, 180, 91, 0.55);
+      transform: scale(1.05);
+      z-index: 3;
+    }
+
+    .wall-tile.ignited .wall-tile-top,
+    .wall-tile.ignited .wall-tile-lines,
+    .wall-tile.ignited .wall-tile-star {
+      opacity: 1;
+    }
+
+    .wall-tile.ignited .wall-tile-lock {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+
+    .wall-tile.rippled {
+      border-color: rgba(217, 180, 91, 0.48);
+      box-shadow: 0 0 12px rgba(217, 180, 91, 0.22);
+    }
+
+    /* ======================================================================
+       FLOATING CEREMONY ACTORS
+       ====================================================================== */
+    .actor {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+    }
+
+    #actor-visitor {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow:
+        0 0 12px 3px rgba(255, 255, 255, 0.85),
+        0 0 24px 6px rgba(217, 180, 91, 0.45);
+    }
+
+    #actor-visitor-trail {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+
+    #actor-orb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff9e6;
+      box-shadow: 0 0 16px 4px rgba(217, 180, 91, 0.85);
+    }
+
+    #actor-card {
+      width: 28px;
+      height: 36px;
+      border-radius: 6px;
+      background: linear-gradient(145deg, #fff6d6, #d9b45b);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 0 22px rgba(217, 180, 91, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #16130d;
+      font-size: 11px;
+    }
+
+    #actor-photo,
+    #actor-build-photo {
+      width: 20px;
+      height: 15px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #5eead4, #0f766e);
+      border: 1px solid #ccfbf1;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.85);
+    }
+
+    #actor-score {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fef08a;
+      border: 1.5px solid #f59e0b;
+      box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.85);
+    }
+
+    #actor-sync {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fde68a;
+      box-shadow: 0 0 18px 5px rgba(245, 158, 11, 0.9);
+    }
+
+    /* ======================================================================
+       BOTTOM INTERACTIVE 8-STEP TIMELINE BAR (Viewport-fixed & Mobile-Ready)
+       ====================================================================== */
+    #timeline-bar {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 8px;
+      max-width: calc(100vw - 20px);
+      border-radius: 999px;
+      background: rgba(18, 18, 24, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 20;
+    }
+
+    .step-scroll {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      touch-action: pan-x;
+    }
+
+    .step-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .step-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .step-btn.active {
+      color: var(--gold-bright);
+      background: rgba(217, 180, 91, 0.14);
+      border-color: rgba(217, 180, 91, 0.38);
+    }
+
+    .step-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      opacity: 0.72;
+    }
+
+    .ctrl-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .ctrl-btn.active-toggle {
+      color: var(--gold-bright);
+      border-color: rgba(217, 180, 91, 0.45);
+      background: rgba(217, 180, 91, 0.14);
+    }
+
+    #view-btn {
+      display: none;
+    }
+
+    @media (max-width: 860px) {
+      #timeline-bar {
+        padding: 6px 8px;
+        gap: 6px;
+        border-radius: 18px;
+      }
+      .ctrl-btn {
+        width: 34px;
+        height: 34px;
+      }
+      .step-btn {
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+      #view-btn {
+        display: flex;
+      }
+    }
+
+    /* ======================================================================
+       CINEMATIC CIRCUIT INTRO (Blends into the diagram's wire & gold language)
+       ====================================================================== */
+    #viewport {
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.intro-active #viewport {
+      opacity: 0.22;
+      filter: blur(3px);
+    }
+
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: radial-gradient(circle at 50% 50%, rgba(14, 14, 18, 0.52) 0%, rgba(10, 10, 13, 0.82) 100%);
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.85s ease;
+    }
+
+    #intro-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .intro-line {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 0 28px;
+      font-size: clamp(19px, 2.3vw, 27px);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+    }
+
+    #intro-overlay.hidden .intro-line {
+      transform: translateY(-8px);
+      opacity: 0;
+    }
+
+    .intro-char {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(6px);
+      filter: blur(3px);
+      animation: charIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .intro-word-group {
+      display: inline-flex;
+      white-space: nowrap;
+      margin-right: 0.3em;
+    }
+
+    .intro-word-group:last-child {
+      margin-right: 0;
+    }
+
+    .intro-char.gold {
+      color: var(--gold-bright);
+    }
+
+    @keyframes charIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+      }
+    }
+
+    /* Hairline circuit trace echoing the SVG wires & moving gold pulse */
+    .intro-trace {
+      position: relative;
+      width: min(320px, 68vw);
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(217, 180, 91, 0.55), transparent);
+      transform: scaleX(0);
+      opacity: 0;
+      animation: traceDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+    }
+
+    #intro-overlay.hidden .intro-trace {
+      transform: scaleX(0.35);
+      opacity: 0;
+    }
+
+    .intro-pulse {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fff9e6;
+      box-shadow: 0 0 12px 3px rgba(217, 180, 91, 0.85);
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      animation: tracePacket 1.45s cubic-bezier(0.4, 0, 0.2, 1) 0.55s forwards;
+    }
+
+    @keyframes traceDraw {
+      to {
+        transform: scaleX(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes tracePacket {
+      0% { left: 8%; opacity: 0; }
+      18% { opacity: 1; }
+      82% { opacity: 1; }
+      100% { left: 92%; opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hub-orb::before,
+      .git-ring.deploying {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body class="intro-active">
+  <div id="intro-overlay">
+    <p class="intro-line" id="intro-line"></p>
+    <div class="intro-trace"><span class="intro-pulse"></span></div>
+  </div>
+  <div id="viewport">
+    <div id="stage">
+      <!-- ================================================================
+           SVG WIRES (Base + Highlightable Active Paths + Ambient Streams)
+           ================================================================ -->
+      <svg id="wires" viewBox="0 0 1420 720">
+        <!-- Base Paths -->
+        <path class="wire-base" d="M 294 82 C 330 82, 330 22, 535 22 C 730 22, 728 100, 762 100" />
+        <path class="wire-base" d="M 294 176 C 324 176, 316 444, 368 444" />
+        <path class="wire-base" d="M 294 316 L 368 316" />
+        <path class="wire-base" d="M 294 260 C 314 260, 314 10, 690 10 C 1054 10, 1054 108, 1084 108" />
+        <path class="wire-base" d="M 294 556 C 332 556, 326 480, 368 480" />
+        <path class="wire-base" d="M 294 634 C 336 634, 332 508, 368 508" />
+        <path class="wire-base" d="M 368 426 C 340 426, 340 130, 368 130" />
+        <path class="wire-base" d="M 533 210 L 533 234" />
+        <path class="wire-base" d="M 698 294 C 734 294, 728 232, 762 232" />
+        <path class="wire-base" d="M 1026 214 L 1084 214" />
+        <path class="wire-base" d="M 698 474 C 732 474, 728 514, 762 514" />
+        <path class="wire-base" d="M 698 622 C 732 622, 728 608, 762 608" />
+        <path class="wire-base" d="M 1026 510 C 1056 510, 1054 466, 1084 466" />
+
+        <!-- Highlightable Active Paths -->
+        <path id="w-domain-code" class="wire-active" stroke="#d9b45b" d="M 294 82 C 330 82, 330 22, 535 22 C 730 22, 728 100, 762 100" />
+        <path id="w-domain-hub" class="wire-active" stroke="#f4f4f6" d="M 294 176 C 324 176, 316 444, 368 444" />
+        <path id="w-archive-owner" class="wire-active" stroke="#2dd4bf" d="M 294 316 L 368 316" />
+        <path id="w-archive-wall" class="wire-active" stroke="#2dd4bf" d="M 294 260 C 314 260, 314 10, 690 10 C 1054 10, 1054 108, 1084 108" />
+        <path id="w-pro" class="wire-active" stroke="#3b82f6" d="M 294 556 C 332 556, 326 480, 368 480" />
+        <path id="w-photo" class="wire-active" stroke="#f59e0b" d="M 294 634 C 336 634, 332 508, 368 508" />
+        <path id="w-hub-board" class="wire-active" stroke="#f4f4f6" d="M 368 426 C 340 426, 340 130, 368 130" />
+        <path id="w-board-owner" class="wire-active" stroke="#d9b45b" d="M 533 210 L 533 234" />
+        <path id="w-owner-code" class="wire-active" stroke="#f3d789" d="M 698 294 C 734 294, 728 232, 762 232" />
+        <path id="w-code-wall" class="wire-active" stroke="#d9b45b" d="M 1026 214 L 1084 214" />
+        <path id="w-hub-firebase" class="wire-active" stroke="#f59e0b" d="M 698 474 C 732 474, 728 514, 762 514" />
+        <path id="w-test-firebase" class="wire-active" stroke="#fb923c" d="M 698 622 C 732 622, 728 608, 762 608" />
+        <path id="w-firebase-wall" class="wire-active" stroke="#f59e0b" d="M 1026 510 C 1056 510, 1054 466, 1084 466" />
+
+        <!-- Ambient directional stream dots -->
+        <g id="stream-dots"></g>
+      </svg>
+
+      <!-- ================================================================
+           1. DOMAIN NODE (Top-Left)
+           ================================================================ -->
+      <div id="node-domain" class="node" data-node="domain">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d9b45b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span class="node-title">Domain</span>
+          </div>
+          <span class="node-badge" id="domain-badge">HTTPS</span>
+        </div>
+        <div class="mini-stack">
+          <div class="mini-row">
+            <span class="mini-row-key">Registrar</span>
+            <span class="mini-row-val">Squarespace</span>
+          </div>
+          <div class="mini-row">
+            <span class="mini-row-key">DNS records</span>
+            <div class="dns-chips">
+              <span class="dns-chip" id="dns-a">A</span>
+              <span class="dns-chip" id="dns-cname">CNAME</span>
+              <span class="dns-chip" id="dns-txt">TXT</span>
+            </div>
+          </div>
+          <div class="mini-row">
+            <span class="mini-row-key">Points to</span>
+            <span class="mini-row-val" style="color: var(--gold-bright);">GitHub Pages</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           2. PHOTO ARCHIVE (Mid-Left)
+           ================================================================ -->
+      <div id="node-archive" class="node" data-node="archive">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--teal);"></span>
+            <span class="node-title">Photo Archive</span>
+          </div>
+          <span class="node-badge teal">12 assets</span>
+        </div>
+        <div class="archive-grid" id="archive-grid"></div>
+      </div>
+
+      <!-- ================================================================
+           3. PUBLIC PROFILES (Bottom-Left)
+           ================================================================ -->
+      <div id="node-profiles" class="node" data-node="profiles">
+        <div class="node-head" style="margin-bottom: 4px;">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--blue);"></span>
+            <span class="node-title">Public Profiles</span>
+          </div>
+          <span class="node-badge">Live sync</span>
+        </div>
+        <div class="profile-row">
+          <div class="profile-icon pro">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+            </svg>
+          </div>
+          <div class="profile-meta">
+            <span class="profile-name">Professional</span>
+            <span class="profile-sub">Experience &amp; links</span>
+          </div>
+        </div>
+        <div class="profile-row">
+          <div class="profile-icon photo">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+              <circle cx="12" cy="12" r="4"></circle>
+              <circle cx="17.5" cy="6.5" r="1" fill="#fff" stroke="none"></circle>
+            </svg>
+          </div>
+          <div class="profile-meta">
+            <span class="profile-name">Photography</span>
+            <span class="profile-sub">Visual highlights</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           4. REVIEW BOARD (Top-Center)
+           ================================================================ -->
+      <div id="node-board" class="node" data-node="board">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: #f4f4f6;"></span>
+            <span class="node-title">Review Board</span>
+          </div>
+          <span class="node-badge" id="vote-badge">0 / 3</span>
+        </div>
+        <div class="board-seats">
+          <div class="seat" id="seat-0">
+            <div class="seat-avatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e4e4ec" stroke-width="2">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M5 20a7 7 0 0 1 14 0"></path>
+              </svg>
+            </div>
+            <div class="seat-check">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+          </div>
+          <div class="seat" id="seat-1">
+            <div class="seat-avatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e4e4ec" stroke-width="2">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M5 20a7 7 0 0 1 14 0"></path>
+              </svg>
+            </div>
+            <div class="seat-check">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+          </div>
+          <div class="seat" id="seat-2">
+            <div class="seat-avatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e4e4ec" stroke-width="2">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M5 20a7 7 0 0 1 14 0"></path>
+              </svg>
+            </div>
+            <div class="seat-check">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+          </div>
+        </div>
+        <div class="board-bar" id="board-status">
+          <span id="board-status-text">Waiting for nomination</span>
+          <span id="board-status-pill" style="font-family: ui-monospace, monospace; font-size: 10px;">IDLE</span>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           5. OWNER STUDIO (Upper-Mid-Center)
+           ================================================================ -->
+      <div id="node-owner" class="node" data-node="owner">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--gold-bright); box-shadow: 0 0 8px var(--gold);"></span>
+            <span class="node-title" style="color: var(--gold-bright);">Owner Studio</span>
+          </div>
+          <span class="node-badge gold" id="owner-badge">Ready</span>
+        </div>
+        <div class="studio-body">
+          <div class="card-wireframe" id="studio-card">
+            <div class="wf-photo"></div>
+            <div class="wf-line" style="width: 82%;"></div>
+            <div class="wf-line" style="width: 56%;"></div>
+            <span class="wf-star">✦</span>
+          </div>
+          <div class="studio-metrics">
+            <div class="metric-row">
+              <div class="metric-label"><span>Layout &amp; copy</span><span id="m-layout">25%</span></div>
+              <div class="metric-track"><div class="metric-fill" id="bar-layout"></div></div>
+            </div>
+            <div class="metric-row">
+              <div class="metric-label"><span>Portrait &amp; polish</span><span id="m-polish">20%</span></div>
+              <div class="metric-track"><div class="metric-fill" id="bar-polish"></div></div>
+            </div>
+            <div class="metric-row">
+              <div class="metric-label"><span>Build package</span><span id="m-build">15%</span></div>
+              <div class="metric-track"><div class="metric-fill" id="bar-build"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           6. HOMEPAGE HUB (Lower-Mid-Center)
+           ================================================================ -->
+      <div id="node-hub" class="node" data-node="hub">
+        <div class="node-head" style="margin-bottom: 9px;">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--gold);"></span>
+            <span class="node-title">Homepage Hub</span>
+          </div>
+          <span class="node-badge">Entry point</span>
+        </div>
+        <div class="hub-inner">
+          <div class="hub-orb"></div>
+          <div class="hub-copy">
+            <div class="hub-desc">Routes visitors, syncs public feeds &amp; submits nominations.</div>
+            <div class="hub-pills">
+              <span class="mini-pill">Profiles</span>
+              <span class="mini-pill">Sign-ins</span>
+              <span class="mini-pill">Nominations</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           7. THE TEST NODE (Bottom-Center)
+           ================================================================ -->
+      <div id="node-test" class="node" data-node="test">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--amber);"></span>
+            <span class="node-title">The Test</span>
+          </div>
+          <span class="node-badge" id="test-score-badge">Score: 000</span>
+        </div>
+        <div class="test-bars">
+          <div class="metric-row">
+            <div class="metric-label"><span>Speed</span><span id="t-speed">0%</span></div>
+            <div class="metric-track"><div class="test-fill" id="bar-speed"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-label"><span>Memory</span><span id="t-memory">0%</span></div>
+            <div class="metric-track"><div class="test-fill" id="bar-memory"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-label"><span>Reasoning</span><span id="t-reason">0%</span></div>
+            <div class="metric-track"><div class="test-fill" id="bar-reason"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           8. CODE HOST (Top-Right-Middle)
+           ================================================================ -->
+      <div id="node-code" class="node" data-node="code">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--teal-muted);"></span>
+            <span class="node-title">Code Host</span>
+          </div>
+          <div class="badge-group">
+            <span class="node-badge" id="code-badge">git</span>
+            <span class="node-badge" id="pages-badge">Pages live</span>
+          </div>
+        </div>
+        <div class="git-graph">
+          <svg width="192" height="224" viewBox="0 0 192 224">
+            <line x1="96" y1="46" x2="96" y2="192" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
+            <path d="M 96 156 C 54 156, 54 118, 96 118" fill="none" stroke="rgba(45,212,191,0.45)" stroke-width="1.8" />
+            <path d="M 96 118 C 138 118, 138 76, 96 76" fill="none" stroke="rgba(217,180,91,0.45)" stroke-width="1.8" />
+
+            <circle cx="64" cy="137" r="4.5" fill="#45a8a3" />
+            <circle cx="128" cy="97" r="4.5" fill="#d9b45b" />
+
+            <circle id="git-ring-0" class="git-ring" cx="96" cy="46" r="14" />
+            <circle id="git-ring-1" class="git-ring" cx="96" cy="46" r="22" style="animation-delay: 0.24s;" />
+            <circle id="git-ring-2" class="git-ring" cx="96" cy="46" r="30" style="animation-delay: 0.48s;" />
+
+            <circle id="git-n0" class="git-node" cx="96" cy="188" r="8" fill="#2d313d" stroke="#7eece2" stroke-width="2" />
+            <circle id="git-n1" class="git-node" cx="96" cy="118" r="8" fill="#2d313d" stroke="#7eece2" stroke-width="2" />
+            <circle id="git-n2" class="git-node" cx="96" cy="46" r="10" fill="#2d313d" stroke="#f3d789" stroke-width="2.2" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           9. FIREBASE NODE (Bottom-Right-Middle)
+           ================================================================ -->
+      <div id="node-firebase" class="node" data-node="firebase">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#f59e0b">
+              <path d="M12.7 2.2c.4 2.5-1.1 4.4-2.4 5.9-1.5 1.7-3.3 3.7-3.3 6.8 0 3.3 2.5 5.9 5.8 5.9 3.6 0 6.2-2.7 6.2-6.4 0-3.2-1.8-6-4.2-8.2-.2 1.4-.9 2.4-1.9 2.9.6-2.2.8-4.7-.2-6.9z"></path>
+            </svg>
+            <span class="node-title">Firebase</span>
+          </div>
+          <span class="node-badge amber">Live DB</span>
+        </div>
+        <div class="fb-rows">
+          <div class="fb-row" id="fb-scores-row">
+            <div class="fb-row-top">
+              <span class="fb-row-title">Firestore: scores</span>
+              <span class="node-badge" id="fb-scores-badge">142</span>
+            </div>
+            <span class="fb-row-sub">Verified test results &amp; unlock triggers</span>
+          </div>
+          <div class="fb-row" id="fb-members-row">
+            <div class="fb-row-top">
+              <span class="fb-row-title">Members: login codes</span>
+              <span class="node-badge" id="fb-members-badge">Ready</span>
+            </div>
+            <span class="fb-row-sub">Access tokens &amp; session verification</span>
+          </div>
+          <div class="fb-row" id="fb-requests-row">
+            <div class="fb-row-top">
+              <span class="fb-row-title">Requests inbox</span>
+              <span class="node-badge" id="fb-requests-badge">Queue</span>
+            </div>
+            <span class="fb-row-sub">Stored nominations for the Board</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           10. HALL OF FAME WALL (Far Right)
+           ================================================================ -->
+      <div id="node-wall" class="node" data-node="wall">
+        <div class="node-head">
+          <div class="node-title-wrap">
+            <span class="status-dot" style="background: var(--gold);"></span>
+            <span class="node-title">The Wall</span>
+          </div>
+          <span class="node-badge gold" id="wall-badge">17 / 20</span>
+        </div>
+        <div class="wall-grid" id="wall-grid"></div>
+      </div>
+
+      <!-- ================================================================
+           MOVING CEREMONY ACTORS
+           ================================================================ -->
+      <div id="actor-visitor-trail" class="actor"></div>
+      <div id="actor-visitor" class="actor"></div>
+      <div id="actor-orb" class="actor"></div>
+      <div id="actor-card" class="actor">✦</div>
+      <div id="actor-photo" class="actor"></div>
+      <div id="actor-build-photo" class="actor"></div>
+      <div id="actor-score" class="actor"></div>
+      <div id="actor-sync" class="actor"></div>
+
+    </div>
+  </div>
+
+  <!-- ================================================================
+       INTERACTIVE 8-STEP TIMELINE BAR (Always tap-sized on mobile)
+       ================================================================ -->
+  <div id="timeline-bar">
+    <button type="button" id="play-btn" class="ctrl-btn" title="Play / Pause">
+      <svg id="play-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+      </svg>
+    </button>
+    <button type="button" id="view-btn" class="ctrl-btn active-toggle" title="Toggle Auto-Follow / Full Overview">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+      </svg>
+    </button>
+    <div class="step-scroll" id="step-scroll">
+      <button type="button" class="step-btn active" data-step="0"><span class="step-num">01</span>Arrive</button>
+      <button type="button" class="step-btn" data-step="1"><span class="step-num">02</span>Nominate</button>
+      <button type="button" class="step-btn" data-step="2"><span class="step-num">03</span>Review</button>
+      <button type="button" class="step-btn" data-step="3"><span class="step-num">04</span>Approve</button>
+      <button type="button" class="step-btn" data-step="4"><span class="step-num">05</span>Build</button>
+      <button type="button" class="step-btn" data-step="5"><span class="step-num">06</span>Deploy</button>
+      <button type="button" class="step-btn" data-step="6"><span class="step-num">07</span>Publish</button>
+      <button type="button" class="step-btn" data-step="7"><span class="step-num">08</span>Sync</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. VIEWPORT SCALING & REDUCED MOTION
+         ====================================================================== */
+      const viewportEl = document.getElementById('viewport');
+      const stage = document.getElementById('stage');
+      const viewBtn = document.getElementById('view-btn');
+      const stepScroll = document.getElementById('step-scroll');
+
+      // Block page scroll while allowing horizontal swipe on the mobile step bar
+      window.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+      viewportEl.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+      // Responsive camera state: full view on desktop, readable auto-follow + drag pan on mobile
+      let isMobile = window.innerWidth <= 860;
+      let mobileFollow = true;
+      let baseFitScale = 1;
+      let activeScale = 1;
+      let camX = 710;
+      let camY = 360;
+      let targetCamX = 710;
+      let targetCamY = 360;
+      let manualPanX = 0;
+      let manualPanY = 0;
+      let isPanning = false;
+      let panStartX = 0;
+      let panStartY = 0;
+      let panOriginX = 0;
+      let panOriginY = 0;
+
+      // Focus coordinates (in 1420x720 stage space) for each of the 8 steps on mobile
+      const STEP_FOCUS = [
+        { x: 350, y: 280 },  // 01 Arrive (Domain -> Hub)
+        { x: 520, y: 310 },  // 02 Nominate (Hub -> Board + Firebase)
+        { x: 540, y: 170 },  // 03 Review (Review Board)
+        { x: 540, y: 170 },  // 04 Approve (Review Board)
+        { x: 390, y: 315 },  // 05 Build (Archive -> Owner Studio)
+        { x: 760, y: 235 },  // 06 Deploy (Owner -> Code Host)
+        { x: 1090, y: 265 }, // 07 Publish (Code Host -> The Wall)
+        { x: 860, y: 540 }   // 08 Sync (Test -> Firebase -> The Wall)
+      ];
+
+      function computeViewportMetrics() {
+        isMobile = window.innerWidth <= 860;
+        const barH = isMobile ? 64 : 68;
+        const padX = isMobile ? 10 : 24;
+        const padTop = isMobile ? 10 : 16;
+        const availW = Math.max(240, window.innerWidth - padX * 2);
+        const availH = Math.max(220, window.innerHeight - padTop - barH);
+        baseFitScale = Math.min(availW / 1420, availH / 720, 1.32);
+
+        if (isMobile && mobileFollow) {
+          // Readable zoom on phones so text and cards are clear
+          activeScale = Math.max(baseFitScale * 1.95, Math.min(0.68, availW / 660));
+        } else {
+          activeScale = baseFitScale;
+          manualPanX = 0;
+          manualPanY = 0;
+        }
+      }
+
+      function applyStageTransform() {
+        const barH = isMobile ? 64 : 68;
+        const centerOffsetY = -barH * 0.42;
+        if (isMobile && mobileFollow) {
+          const dx = (710 - camX) * activeScale + manualPanX;
+          const dy = (360 - camY) * activeScale + manualPanY + centerOffsetY;
+          stage.style.transform =
+            'translate3d(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px, 0) scale(' + activeScale.toFixed(4) + ')';
+        } else {
+          stage.style.transform =
+            'translate3d(0px, ' + centerOffsetY.toFixed(1) + 'px, 0) scale(' + activeScale.toFixed(4) + ')';
+        }
+      }
+
+      viewBtn.addEventListener('click', function () {
+        mobileFollow = !mobileFollow;
+        viewBtn.classList.toggle('active-toggle', mobileFollow);
+        manualPanX = 0;
+        manualPanY = 0;
+        computeViewportMetrics();
+        applyStageTransform();
+      });
+
+      // One-finger drag to pan around the diagram on mobile
+      viewportEl.addEventListener('pointerdown', function (e) {
+        if (!isMobile || !mobileFollow) return;
+        isPanning = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        panOriginX = manualPanX;
+        panOriginY = manualPanY;
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!isPanning) return;
+        manualPanX = Math.max(-420, Math.min(420, panOriginX + (e.clientX - panStartX)));
+        manualPanY = Math.max(-280, Math.min(280, panOriginY + (e.clientY - panStartY)));
+      });
+      window.addEventListener('pointerup', function () { isPanning = false; });
+      window.addEventListener('pointercancel', function () { isPanning = false; });
+
+      window.addEventListener('resize', function () {
+        computeViewportMetrics();
+        applyStageTransform();
+      });
+      computeViewportMetrics();
+      applyStageTransform();
+
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let prefersReducedMotion = reducedMotionQuery.matches;
+      if (reducedMotionQuery.addEventListener) {
+        reducedMotionQuery.addEventListener('change', function (e) {
+          prefersReducedMotion = e.matches;
+        });
+      }
+
+      /* ======================================================================
+         2. PROCEDURAL GRID POPULATION (Archive & Hall of Fame Wall)
+         ====================================================================== */
+      const archiveGrid = document.getElementById('archive-grid');
+      const archiveGradients = [
+        'linear-gradient(135deg, #164e63, #2dd4bf)',
+        'linear-gradient(135deg, #1e3a5f, #67e8f9)',
+        'linear-gradient(135deg, #134e4a, #99f6e4)',
+        'linear-gradient(135deg, #1e293b, #45a8a3)',
+        'linear-gradient(135deg, #1f3b4d, #d9b45b)',
+        'linear-gradient(135deg, #164e63, #5eead4)'
+      ];
+      const archiveThumbs = [];
+      for (let i = 0; i < 12; i++) {
+        const el = document.createElement('div');
+        el.className = 'archive-thumb';
+        el.style.background = archiveGradients[i % archiveGradients.length];
+        archiveGrid.appendChild(el);
+        archiveThumbs.push(el);
+      }
+
+      const wallGrid = document.getElementById('wall-grid');
+      const tileGradients = [
+        'linear-gradient(135deg, #524025, #d9b45b)',
+        'linear-gradient(135deg, #27323f, #94a3b8)',
+        'linear-gradient(135deg, #1c3d3f, #5eead4)',
+        'linear-gradient(135deg, #472c2a, #e2a882)',
+        'linear-gradient(135deg, #322c44, #c4b5fd)'
+      ];
+      const HERO_TILE_INDEX = 5;     // Row 1, Col 1 — empty slot ignited on Publish
+      const LOCKED_TILE_INDEX = 13;  // Row 3, Col 1 — locked slot unlocked on Sync
+      const SECOND_EMPTY_INDEX = 18; // Row 4, Col 2 — always-empty waiting slot
+      const wallTiles = [];
+
+      const lockSvgMarkup =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="5" y="11" width="14" height="10" rx="2"></rect>' +
+        '<path d="M8 11V7a4 4 0 0 1 8 0v4"></path>' +
+        '</svg>';
+
+      for (let i = 0; i < 20; i++) {
+        const isHero = i === HERO_TILE_INDEX;
+        const isLocked = i === LOCKED_TILE_INDEX;
+        const isAlwaysEmpty = i === SECOND_EMPTY_INDEX;
+
+        const tile = document.createElement('div');
+        tile.className = 'wall-tile' + (isHero || isAlwaysEmpty ? ' empty' : '') + (isLocked ? ' locked' : '');
+
+        const top = document.createElement('div');
+        top.className = 'wall-tile-top';
+        top.style.background = (isHero || isLocked)
+          ? 'linear-gradient(135deg, #f3d789, #b5842a)'
+          : tileGradients[i % tileGradients.length];
+
+        const lines = document.createElement('div');
+        lines.className = 'wall-tile-lines';
+        lines.innerHTML =
+          '<div class="wall-tile-bar" style="width: 78%;"></div>' +
+          '<div class="wall-tile-bar" style="width: 50%;"></div>';
+
+        const star = document.createElement('span');
+        star.className = 'wall-tile-star';
+        star.textContent = '✦';
+
+        tile.appendChild(top);
+        tile.appendChild(lines);
+        tile.appendChild(star);
+
+        if (isLocked) {
+          const lockEl = document.createElement('div');
+          lockEl.className = 'wall-tile-lock';
+          lockEl.innerHTML = lockSvgMarkup;
+          tile.appendChild(lockEl);
+        }
+
+        wallGrid.appendChild(tile);
+        wallTiles.push({
+          el: tile,
+          row: Math.floor(i / 4),
+          col: i % 4,
+          isHero: isHero,
+          isLocked: isLocked,
+          isAlwaysEmpty: isAlwaysEmpty
+        });
+      }
+
+      /* ======================================================================
+         3. NODES, WIRES, HOVER NEIGHBORS & AMBIENT STREAMS
+         ====================================================================== */
+      const nodes = {
+        domain: document.getElementById('node-domain'),
+        archive: document.getElementById('node-archive'),
+        profiles: document.getElementById('node-profiles'),
+        board: document.getElementById('node-board'),
+        owner: document.getElementById('node-owner'),
+        hub: document.getElementById('node-hub'),
+        test: document.getElementById('node-test'),
+        code: document.getElementById('node-code'),
+        firebase: document.getElementById('node-firebase'),
+        wall: document.getElementById('node-wall')
+      };
+
+      const wires = {
+        domainCode: document.getElementById('w-domain-code'),
+        domainHub: document.getElementById('w-domain-hub'),
+        archiveOwner: document.getElementById('w-archive-owner'),
+        archiveWall: document.getElementById('w-archive-wall'),
+        pro: document.getElementById('w-pro'),
+        photo: document.getElementById('w-photo'),
+        hubBoard: document.getElementById('w-hub-board'),
+        boardOwner: document.getElementById('w-board-owner'),
+        ownerCode: document.getElementById('w-owner-code'),
+        codeWall: document.getElementById('w-code-wall'),
+        hubFirebase: document.getElementById('w-hub-firebase'),
+        testFirebase: document.getElementById('w-test-firebase'),
+        firebaseWall: document.getElementById('w-firebase-wall')
+      };
+
+      const nodeNeighbors = {
+        domain: ['domain', 'code', 'hub'],
+        archive: ['archive', 'owner', 'wall'],
+        profiles: ['profiles', 'hub'],
+        board: ['board', 'hub', 'owner', 'firebase'],
+        owner: ['owner', 'board', 'archive', 'code'],
+        hub: ['hub', 'domain', 'profiles', 'board', 'firebase'],
+        test: ['test', 'firebase', 'wall'],
+        code: ['code', 'domain', 'owner', 'wall'],
+        firebase: ['firebase', 'hub', 'test', 'wall'],
+        wall: ['wall', 'code', 'firebase', 'archive', 'test']
+      };
+
+      const nodeStepJump = {
+        domain: 0,
+        profiles: 0,
+        hub: 1,
+        board: 2,
+        archive: 4,
+        owner: 4,
+        code: 5,
+        wall: 6,
+        test: 7,
+        firebase: 7
+      };
+
+      let hoveredNode = null;
+      Object.keys(nodes).forEach(function (key) {
+        nodes[key].addEventListener('pointerenter', function () {
+          hoveredNode = key;
+          updateHoverDim();
+        });
+        nodes[key].addEventListener('pointerleave', function () {
+          hoveredNode = null;
+          updateHoverDim();
+        });
+        nodes[key].addEventListener('click', function () {
+          const stepIdx = nodeStepJump[key];
+          if (stepIdx !== undefined) {
+            jumpToStep(stepIdx);
+          }
+        });
+      });
+
+      function updateHoverDim() {
+        const keep = hoveredNode ? nodeNeighbors[hoveredNode] : null;
+        Object.keys(nodes).forEach(function (k) {
+          nodes[k].classList.toggle('dimmed', Boolean(keep && keep.indexOf(k) === -1));
+        });
+      }
+
+      // Ambient flowing dots along continuously syncing wires
+      const streamLayer = document.getElementById('stream-dots');
+      const streamConfigs = [
+        { path: wires.pro, color: '#60a5fa', count: 3, speed: 0.48 },
+        { path: wires.photo, color: '#fb923c', count: 3, speed: 0.48 },
+        { path: wires.archiveWall, color: '#5eead4', count: 5, speed: 0.2 },
+        { path: wires.hubFirebase, color: '#f59e0b', count: 3, speed: 0.42 },
+        { path: wires.testFirebase, color: '#fb923c', count: 3, speed: 0.4 },
+        { path: wires.firebaseWall, color: '#fbbf24', count: 3, speed: 0.44 }
+      ];
+      const streamDots = [];
+      streamConfigs.forEach(function (cfg) {
+        const totalLen = cfg.path.getTotalLength();
+        for (let i = 0; i < cfg.count; i++) {
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('r', '2.5');
+          c.setAttribute('fill', cfg.color);
+          streamLayer.appendChild(c);
+          streamDots.push({ el: c, path: cfg.path, len: totalLen, offset: i / cfg.count, speed: cfg.speed });
+        }
+      });
+
+      /* ======================================================================
+         4. 8-STEP CEREMONY TIMELINE (14.4s Single Clock Loop)
+         ====================================================================== */
+      const DURATION = 14.4;
+      const STEP_STARTS = [0.0, 1.8, 3.4, 5.0, 6.6, 8.6, 10.4, 12.0];
+
+      const stepBtns = Array.from(document.querySelectorAll('.step-btn'));
+      const playBtn = document.getElementById('play-btn');
+      const playIcon = document.getElementById('play-icon');
+
+      let isPlaying = true;
+      let elapsed = 0;
+      let ceremonyTime = 0;
+      let lastNow = performance.now();
+
+      // Persistent Firestore score counter (ticks up +1 each time Sync writes a score)
+      let firestoreScoreCount = 142;
+      let scoreIncrementedThisCycle = false;
+
+      function jumpToStep(idx) {
+        if (STEP_STARTS[idx] !== undefined) {
+          ceremonyTime = STEP_STARTS[idx] + 0.04;
+          if (idx < 7) scoreIncrementedThisCycle = false;
+        }
+      }
+
+      playBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        playIcon.innerHTML = isPlaying
+          ? '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>'
+          : '<polygon points="7 4 20 12 7 20 7 4"></polygon>';
+      });
+
+      stepBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const idx = parseInt(btn.getAttribute('data-step'), 10);
+          if (!isNaN(idx)) jumpToStep(idx);
+        });
+      });
+
+      // Cached DOM references
+      const dnsChips = [
+        document.getElementById('dns-a'),
+        document.getElementById('dns-cname'),
+        document.getElementById('dns-txt')
+      ];
+      const domainBadge = document.getElementById('domain-badge');
+
+      const seats = [
+        document.getElementById('seat-0'),
+        document.getElementById('seat-1'),
+        document.getElementById('seat-2')
+      ];
+      const voteBadge = document.getElementById('vote-badge');
+      const boardStatus = document.getElementById('board-status');
+      const boardStatusText = document.getElementById('board-status-text');
+      const boardStatusPill = document.getElementById('board-status-pill');
+
+      const studioCard = document.getElementById('studio-card');
+      const ownerBadge = document.getElementById('owner-badge');
+      const barLayout = document.getElementById('bar-layout');
+      const barPolish = document.getElementById('bar-polish');
+      const barBuild = document.getElementById('bar-build');
+      const mLayout = document.getElementById('m-layout');
+      const mPolish = document.getElementById('m-polish');
+      const mBuild = document.getElementById('m-build');
+
+      const testScoreBadge = document.getElementById('test-score-badge');
+      const barSpeed = document.getElementById('bar-speed');
+      const barMemory = document.getElementById('bar-memory');
+      const barReason = document.getElementById('bar-reason');
+      const tSpeed = document.getElementById('t-speed');
+      const tMemory = document.getElementById('t-memory');
+      const tReason = document.getElementById('t-reason');
+
+      const codeBadge = document.getElementById('code-badge');
+      const pagesBadge = document.getElementById('pages-badge');
+      const gitNodes = [
+        document.getElementById('git-n0'),
+        document.getElementById('git-n1'),
+        document.getElementById('git-n2')
+      ];
+      const gitRings = [
+        document.getElementById('git-ring-0'),
+        document.getElementById('git-ring-1'),
+        document.getElementById('git-ring-2')
+      ];
+
+      const fbScoresRow = document.getElementById('fb-scores-row');
+      const fbScoresBadge = document.getElementById('fb-scores-badge');
+      const fbMembersRow = document.getElementById('fb-members-row');
+      const fbMembersBadge = document.getElementById('fb-members-badge');
+      const fbRequestsRow = document.getElementById('fb-requests-row');
+      const fbRequestsBadge = document.getElementById('fb-requests-badge');
+
+      const wallBadge = document.getElementById('wall-badge');
+
+      const actorVisitor = document.getElementById('actor-visitor');
+      const actorVisitorTrail = document.getElementById('actor-visitor-trail');
+      const actorOrb = document.getElementById('actor-orb');
+      const actorCard = document.getElementById('actor-card');
+      const actorPhoto = document.getElementById('actor-photo');
+      const actorBuildPhoto = document.getElementById('actor-build-photo');
+      const actorScore = document.getElementById('actor-score');
+      const actorSync = document.getElementById('actor-sync');
+
+      // Precomputed wire path lengths
+      const lenDomainHub = wires.domainHub.getTotalLength();
+      const lenArchiveOwner = wires.archiveOwner.getTotalLength();
+      const lenArchiveWall = wires.archiveWall.getTotalLength();
+      const lenHubBoard = wires.hubBoard.getTotalLength();
+      const lenBoardOwner = wires.boardOwner.getTotalLength();
+      const lenOwnerCode = wires.ownerCode.getTotalLength();
+      const lenCodeWall = wires.codeWall.getTotalLength();
+      const lenTestFirebase = wires.testFirebase.getTotalLength();
+      const lenFirebaseWall = wires.firebaseWall.getTotalLength();
+
+      function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+      function easeInOut(t) {
+        t = clamp01(t);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      /* ======================================================================
+         5. SINGLE-CLOCK ANIMATION LOOP
+         ====================================================================== */
+      function tick(now) {
+        requestAnimationFrame(tick);
+        const rawDt = Math.min(0.05, (now - lastNow) / 1000);
+        lastNow = now;
+
+        const speed = prefersReducedMotion ? 0.35 : 1.0;
+        const dt = rawDt * speed;
+        elapsed += dt;
+
+        if (isPlaying) {
+          const prevCt = ceremonyTime;
+          ceremonyTime = (ceremonyTime + dt) % DURATION;
+          if (ceremonyTime < prevCt) {
+            scoreIncrementedThisCycle = false;
+          }
+        }
+
+        const ct = ceremonyTime;
+
+        // 1. Ambient directional dots along live wires
+        for (let i = 0; i < streamDots.length; i++) {
+          const d = streamDots[i];
+          const u = (d.offset + elapsed * d.speed) % 1.0;
+          const pt = d.path.getPointAtLength(u * d.len);
+          d.el.setAttribute('cx', pt.x.toFixed(1));
+          d.el.setAttribute('cy', pt.y.toFixed(1));
+          d.el.setAttribute('opacity', (Math.sin(u * Math.PI) * 0.9).toFixed(2));
+        }
+
+        // 2. Periodic Archive -> Wall photo send (every 4.4s)
+        const archCycle = elapsed % 4.4;
+        const archIdx = Math.floor(elapsed / 4.4) % archiveThumbs.length;
+        const buildPhotoActive = ct >= 7.0 && ct < 7.95;
+
+        for (let i = 0; i < archiveThumbs.length; i++) {
+          const sendingAmbient = i === archIdx && archCycle < 1.2;
+          const sendingBuild = i === 4 && buildPhotoActive;
+          archiveThumbs[i].classList.toggle('sending', sendingAmbient || sendingBuild);
+        }
+        nodes.archive.classList.toggle('active-teal', archCycle < 1.2 || buildPhotoActive);
+        wires.archiveWall.classList.toggle('lit', archCycle >= 0.4 && archCycle < 2.6);
+
+        if (archCycle >= 0.4 && archCycle < 2.6) {
+          const u = easeInOut((archCycle - 0.4) / 2.2);
+          const pt = wires.archiveWall.getPointAtLength(u * lenArchiveWall);
+          actorPhoto.style.left = pt.x + 'px';
+          actorPhoto.style.top = pt.y + 'px';
+          actorPhoto.style.opacity = Math.sin(u * Math.PI).toFixed(2);
+        } else {
+          actorPhoto.style.opacity = '0';
+        }
+
+        // 3. Determine active step (0..7) + mobile camera follow
+        let step = 0;
+        for (let i = STEP_STARTS.length - 1; i >= 0; i--) {
+          if (ct >= STEP_STARTS[i]) { step = i; break; }
+        }
+        let stepChanged = false;
+        for (let i = 0; i < stepBtns.length; i++) {
+          const wasActive = stepBtns[i].classList.contains('active');
+          const nowActive = i === step;
+          if (nowActive && !wasActive) stepChanged = true;
+          stepBtns[i].classList.toggle('active', nowActive);
+        }
+        if (stepChanged && isMobile) {
+          manualPanX *= 0.25;
+          manualPanY *= 0.25;
+          if (stepBtns[step] && stepBtns[step].scrollIntoView) {
+            stepBtns[step].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        }
+        if (isMobile && mobileFollow && STEP_FOCUS[step]) {
+          targetCamX = STEP_FOCUS[step].x;
+          targetCamY = STEP_FOCUS[step].y;
+          const lerp = prefersReducedMotion ? 0.14 : 0.065;
+          camX += (targetCamX - camX) * lerp;
+          camY += (targetCamY - camY) * lerp;
+          applyStageTransform();
+        }
+
+        // 4. Node & Wire Highlights
+        const deployDomainPulse = ct >= 9.65 && ct < 10.35;
+        nodes.domain.classList.toggle('active', step === 0 || deployDomainPulse);
+        nodes.hub.classList.toggle('active', (step === 0 && ct > 1.1) || step === 1);
+        nodes.board.classList.toggle('active', step === 2 || step === 3);
+        nodes.owner.classList.toggle('active', step === 4);
+        nodes.code.classList.toggle('active', step === 5);
+        nodes.wall.classList.toggle('active', step === 6 || (step === 7 && ct >= 13.35));
+        nodes.test.classList.toggle('active-amber', step === 7 && ct < 13.15);
+        nodes.firebase.classList.toggle('active-amber', step === 1 || step === 2 || (step === 7 && ct >= 12.6));
+
+        wires.domainCode.classList.toggle('lit', (ct >= 0.2 && ct < 1.55) || deployDomainPulse);
+        wires.domainHub.classList.toggle('lit', ct >= 0.45 && ct < 1.8);
+        wires.hubBoard.classList.toggle('lit', step === 1);
+        wires.hubFirebase.classList.toggle('lit', (ct >= 1.2 && ct < 1.8) || (ct >= 1.9 && ct < 3.4));
+        wires.boardOwner.classList.toggle('lit', ct >= 6.2 && ct < 7.1);
+        wires.archiveOwner.classList.toggle('lit', buildPhotoActive);
+        wires.ownerCode.classList.toggle('lit', ct >= 8.5 && ct < 9.35);
+        wires.codeWall.classList.toggle('lit', ct >= 10.35 && ct < 11.2);
+        wires.testFirebase.classList.toggle('lit', ct >= 12.65 && ct < 13.35);
+        wires.firebaseWall.classList.toggle('lit', ct >= 13.1 && ct < 13.85);
+
+        // --- STEP 01: ARRIVE (0.0s -> 1.8s) ---
+        dnsChips[0].classList.toggle('lit', ct >= 0.15 && ct < 1.65);
+        dnsChips[1].classList.toggle('lit', ct >= 0.45 && ct < 1.65);
+        dnsChips[2].classList.toggle('lit', ct >= 0.75 && ct < 1.65);
+        domainBadge.classList.toggle('gold', step === 0 || deployDomainPulse);
+        domainBadge.textContent = deployDomainPulse ? 'Updated' : 'HTTPS';
+
+        // Visitor actor travels Domain -> Hub (also repeats gently at 6.5s..7.7s)
+        let visitorU = -1;
+        if (ct >= 0.45 && ct < 1.75) {
+          visitorU = easeInOut((ct - 0.45) / 1.3);
+        } else if (ct >= 6.4 && ct < 7.6) {
+          visitorU = easeInOut((ct - 6.4) / 1.2);
+        }
+        if (visitorU >= 0) {
+          const pt = wires.domainHub.getPointAtLength(visitorU * lenDomainHub);
+          const trailU = Math.max(0, visitorU - 0.055);
+          const ptTrail = wires.domainHub.getPointAtLength(trailU * lenDomainHub);
+          actorVisitor.style.left = pt.x + 'px';
+          actorVisitor.style.top = pt.y + 'px';
+          actorVisitor.style.opacity = Math.sin(visitorU * Math.PI).toFixed(2);
+          actorVisitorTrail.style.left = ptTrail.x + 'px';
+          actorVisitorTrail.style.top = ptTrail.y + 'px';
+          actorVisitorTrail.style.opacity = (Math.sin(visitorU * Math.PI) * 0.65).toFixed(2);
+        } else {
+          actorVisitor.style.opacity = '0';
+          actorVisitorTrail.style.opacity = '0';
+        }
+
+        // --- STEP 02: NOMINATE (1.8s -> 3.4s) ---
+        if (ct >= 1.85 && ct < 3.35) {
+          const u = easeInOut((ct - 1.85) / 1.45);
+          const pt = wires.hubBoard.getPointAtLength(u * lenHubBoard);
+          actorOrb.style.left = pt.x + 'px';
+          actorOrb.style.top = pt.y + 'px';
+          actorOrb.style.opacity = '1';
+        } else {
+          actorOrb.style.opacity = '0';
+        }
+
+        // --- STEP 03 & 04: REVIEW & APPROVE (3.4s -> 6.6s) ---
+        const reviewing = ct >= 3.4 && ct < 6.6;
+        let votes = 0;
+        if (ct >= 5.05 && ct < 7.2) votes = 1;
+        if (ct >= 5.45 && ct < 7.2) votes = 2;
+        if (ct >= 5.85 && ct < 7.2) votes = 3;
+
+        for (let i = 0; i < 3; i++) {
+          seats[i].classList.toggle('reviewing', reviewing);
+          seats[i].classList.toggle('voted', votes > i);
+        }
+        voteBadge.textContent = votes + ' / 3';
+        voteBadge.classList.toggle('gold', votes === 3);
+
+        if (votes === 3) {
+          boardStatus.classList.add('approved');
+          boardStatusText.textContent = 'Unanimous approval';
+          boardStatusPill.textContent = 'APPROVED';
+        } else if (reviewing) {
+          boardStatus.classList.remove('approved');
+          boardStatusText.textContent = votes > 0 ? 'Casting votes...' : 'Reviewing nomination';
+          boardStatusPill.textContent = 'ACTIVE';
+        } else {
+          boardStatus.classList.remove('approved');
+          boardStatusText.textContent = 'Waiting for nomination';
+          boardStatusPill.textContent = 'IDLE';
+        }
+
+        // --- STEP 05: BUILD (6.6s -> 8.6s) + Archive Photo flying into Owner Studio ---
+        const isCrafting = ct >= 6.6 && ct < 8.6;
+        const craftU = isCrafting ? clamp01((ct - 6.8) / 1.55) : (ct >= 8.6 && ct < 9.3 ? 1 : 0);
+        studioCard.classList.toggle('crafting', isCrafting);
+        studioCard.classList.toggle('photo-loaded', ct >= 7.8 && ct < 9.3);
+        ownerBadge.textContent = isCrafting ? 'Building' : (ct >= 8.6 && ct < 9.3 ? 'Done' : 'Ready');
+
+        const pLayout = Math.round(25 + craftU * 75);
+        const pPolish = Math.round(20 + clamp01((craftU - 0.14) / 0.86) * 80);
+        const pBuild = Math.round(15 + clamp01((craftU - 0.28) / 0.72) * 85);
+        barLayout.style.width = pLayout + '%';
+        barPolish.style.width = pPolish + '%';
+        barBuild.style.width = pBuild + '%';
+        mLayout.textContent = pLayout + '%';
+        mPolish.textContent = pPolish + '%';
+        mBuild.textContent = pBuild + '%';
+
+        if (buildPhotoActive) {
+          const u = easeInOut((ct - 7.0) / 0.92);
+          const pt = wires.archiveOwner.getPointAtLength(u * lenArchiveOwner);
+          actorBuildPhoto.style.left = pt.x + 'px';
+          actorBuildPhoto.style.top = pt.y + 'px';
+          actorBuildPhoto.style.opacity = Math.sin(u * Math.PI).toFixed(2);
+        } else {
+          actorBuildPhoto.style.opacity = '0';
+        }
+
+        // --- STEP 06: DEPLOY (8.6s -> 10.4s) + Pages live badge + Domain pulse ---
+        const isDeploying = ct >= 9.0 && ct < 10.45;
+        codeBadge.textContent = isDeploying ? 'deploy' : 'git';
+        codeBadge.classList.toggle('gold', isDeploying);
+        pagesBadge.classList.toggle('green', ct >= 9.55 && ct < 10.8);
+
+        for (let i = 0; i < 3; i++) {
+          const lit = ct >= (9.05 + i * 0.22) && ct < 10.55;
+          gitNodes[i].setAttribute('fill', lit ? (i === 2 ? '#f3d789' : '#5eead4') : '#2d313d');
+          gitNodes[i].setAttribute('r', lit ? (i === 2 ? '11.5' : '9.5') : (i === 2 ? '10' : '8'));
+          gitRings[i].classList.toggle('deploying', ct >= 9.45 && ct < 10.5);
+        }
+
+        // --- Moving Card Actor across Board->Owner, Owner->Code, Code->Wall ---
+        if (ct >= 6.25 && ct < 6.95) {
+          const u = easeInOut((ct - 6.25) / 0.68);
+          const pt = wires.boardOwner.getPointAtLength(u * lenBoardOwner);
+          actorCard.style.left = pt.x + 'px';
+          actorCard.style.top = pt.y + 'px';
+          actorCard.style.opacity = '1';
+        } else if (ct >= 8.55 && ct < 9.25) {
+          const u = easeInOut((ct - 8.55) / 0.68);
+          const pt = wires.ownerCode.getPointAtLength(u * lenOwnerCode);
+          actorCard.style.left = pt.x + 'px';
+          actorCard.style.top = pt.y + 'px';
+          actorCard.style.opacity = '1';
+        } else if (ct >= 10.35 && ct < 11.05) {
+          const u = easeInOut((ct - 10.35) / 0.68);
+          const pt = wires.codeWall.getPointAtLength(u * lenCodeWall);
+          actorCard.style.left = pt.x + 'px';
+          actorCard.style.top = pt.y + 'px';
+          actorCard.style.opacity = '1';
+        } else {
+          actorCard.style.opacity = '0';
+        }
+
+        // --- STEP 07: PUBLISH (10.4s -> 12.0s) & STEP 08: SYNC (12.0s -> 14.4s) ---
+        const isSyncing = ct >= 12.0 && ct < 14.2;
+        const testFillU = isSyncing ? clamp01((ct - 12.05) / 0.72) : 0;
+        const sSpeed = Math.round(clamp01(testFillU * 1.15) * 94);
+        const sMem = Math.round(clamp01((testFillU - 0.08) * 1.15) * 91);
+        const sReas = Math.round(clamp01((testFillU - 0.16) * 1.2) * 97);
+        const totalScore = Math.round(testFillU * 948);
+
+        barSpeed.style.width = sSpeed + '%';
+        barMemory.style.width = sMem + '%';
+        barReason.style.width = sReas + '%';
+        tSpeed.textContent = sSpeed + '%';
+        tMemory.textContent = sMem + '%';
+        tReason.textContent = sReas + '%';
+        testScoreBadge.textContent = 'Score: ' + String(totalScore).padStart(3, '0');
+        testScoreBadge.classList.toggle('amber', testFillU > 0.1);
+
+        // Score packet travels Test -> Firebase (12.7s -> 13.2s)
+        if (ct >= 12.7 && ct < 13.25) {
+          const u = easeInOut((ct - 12.7) / 0.52);
+          const pt = wires.testFirebase.getPointAtLength(u * lenTestFirebase);
+          actorScore.style.left = pt.x + 'px';
+          actorScore.style.top = pt.y + 'px';
+          actorScore.style.opacity = '1';
+        } else {
+          actorScore.style.opacity = '0';
+        }
+
+        // Increment Firestore counter once per loop when score lands in Firebase
+        if (ct >= 13.15 && !scoreIncrementedThisCycle) {
+          firestoreScoreCount += 1;
+          scoreIncrementedThisCycle = true;
+        }
+        fbScoresBadge.textContent = String(firestoreScoreCount);
+
+        // Sync pulse travels Firebase -> Hall of Fame (13.18s -> 13.68s)
+        if (ct >= 13.18 && ct < 13.72) {
+          const u = easeInOut((ct - 13.18) / 0.5);
+          const pt = wires.firebaseWall.getPointAtLength(u * lenFirebaseWall);
+          actorSync.style.left = pt.x + 'px';
+          actorSync.style.top = pt.y + 'px';
+          actorSync.style.opacity = '1';
+        } else {
+          actorSync.style.opacity = '0';
+        }
+
+        // Firebase sub-row live pulses
+        const scoresPulsing = ct >= 13.05 && ct < 14.05;
+        const membersPulsing = (ct >= 1.2 && ct < 1.85) || (ct >= 12.0 && ct < 12.65);
+        const requestsPulsing = ct >= 1.9 && ct < 5.0;
+
+        fbScoresRow.classList.toggle('pulsing', scoresPulsing);
+        fbScoresBadge.classList.toggle('amber', scoresPulsing);
+
+        fbMembersRow.classList.toggle('pulsing', membersPulsing);
+        fbMembersBadge.classList.toggle('amber', membersPulsing);
+        fbMembersBadge.textContent = membersPulsing ? 'Signed in' : 'Ready';
+
+        fbRequestsRow.classList.toggle('pulsing', requestsPulsing);
+        fbRequestsBadge.classList.toggle('amber', requestsPulsing);
+        fbRequestsBadge.textContent = ct >= 1.9 && ct < 3.4 ? 'New req' : (requestsPulsing ? 'In review' : 'Queue');
+
+        // Hall of Fame Wall: Publish tile ignites at 11.0s, Locked tile unlocks at 13.6s
+        const heroLit = ct >= 11.0 && ct < 14.22;
+        const lockedUnlocked = ct >= 13.6 && ct < 14.25;
+        const liveWallCount = 17 + (heroLit ? 1 : 0) + (lockedUnlocked ? 1 : 0);
+        wallBadge.textContent = liveWallCount + ' / 20';
+
+        const pubRippleAge = ct - 11.0;
+        const syncRippleAge = ct - 13.6;
+        const heroTile = wallTiles[HERO_TILE_INDEX];
+        const lockedTile = wallTiles[LOCKED_TILE_INDEX];
+
+        for (let i = 0; i < wallTiles.length; i++) {
+          const tObj = wallTiles[i];
+          if (tObj.isHero) {
+            tObj.el.classList.toggle('ignited', heroLit);
+          } else if (tObj.isLocked) {
+            tObj.el.classList.toggle('ignited', lockedUnlocked);
+          } else if (!tObj.isAlwaysEmpty) {
+            const distPub = Math.hypot(tObj.row - heroTile.row, tObj.col - heroTile.col);
+            const inPubWave = pubRippleAge > 0 && pubRippleAge < 1.1 && Math.abs(distPub - pubRippleAge * 4.0) < 0.85;
+            const distSync = Math.hypot(tObj.row - lockedTile.row, tObj.col - lockedTile.col);
+            const inSyncWave = syncRippleAge > 0 && syncRippleAge < 0.75 && Math.abs(distSync - syncRippleAge * 4.4) < 0.85;
+            tObj.el.classList.toggle('rippled', inPubWave || inSyncWave);
+          }
+        }
+      }
+
+      /* ======================================================================
+         6. INTRO GREETING (runs once: letter-by-letter reveal, then dissolves)
+         ====================================================================== */
+      const introOverlay = document.getElementById('intro-overlay');
+      const introLine = document.getElementById('intro-line');
+      const introWords = ['Hello,', 'this', 'is', 'how', 'my', 'website', 'works'];
+      let charIndex = 0;
+      for (let w = 0; w < introWords.length; w++) {
+        const word = introWords[w];
+        const isGoldWord = word === 'my' || word === 'website';
+        const group = document.createElement('span');
+        group.className = 'intro-word-group';
+        for (let c = 0; c < word.length; c++) {
+          const span = document.createElement('span');
+          span.className = 'intro-char' + (isGoldWord ? ' gold' : '');
+          span.textContent = word[c];
+          span.style.animationDelay = (0.08 + charIndex * 0.028).toFixed(3) + 's';
+          group.appendChild(span);
+          charIndex++;
+        }
+        charIndex++;
+        introLine.appendChild(group);
+      }
+
+      let introDismissed = false;
+      function dismissIntro() {
+        if (introDismissed) return;
+        introDismissed = true;
+        document.body.classList.remove('intro-active');
+        introOverlay.classList.add('hidden');
+        ceremonyTime = 0;
+      }
+      introOverlay.addEventListener('click', dismissIntro);
+      window.addEventListener('keydown', function (e) {
+        if (!introDismissed && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
+          dismissIntro();
+        }
+      });
+      setTimeout(dismissIntro, 2150);
+
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
