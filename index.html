@@ -1147,12 +1147,23 @@
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
 
+      // Mobile slot is wide and short (30vh), so the desktop framing clips
+      // the top of the bloom. On mobile only, pull the camera back from the
+      // look point and aim slightly higher (rose sits lower in frame) so the
+      // whole flower fits with margin. Desktop framing is untouched.
+      function applyMobileFraming() {
+        if (window.innerWidth > 700) return;
+        _camLook.y += 0.05;
+        camera.position.sub(_camLook).multiplyScalar(1.42).add(_camLook);
+      }
+
       function updateCamera(elapsed) {
         if (elapsed <= PHASE1_END) {
           const t = easeInOutCubic(Math.min(1.0, elapsed / PHASE1_END));
           _camPos.lerpVectors(CAM_P0, CAM_P1, t);
           _camLook.lerpVectors(LOOK_P0, LOOK_P1, t);
           camera.position.copy(_camPos);
+          applyMobileFraming();
           camera.lookAt(_camLook);
         } else {
           const tRaw = Math.min(1.0, (elapsed - BLOOM_START) / BLOOM_DURATION);
@@ -1168,6 +1179,7 @@
           camera.position.set(rx, _camPos.y, rz);
 
           _camLook.lerpVectors(LOOK_P1, LOOK_P2, t);
+          applyMobileFraming();
           camera.lookAt(_camLook);
         }
       }
