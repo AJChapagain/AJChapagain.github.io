@@ -353,10 +353,10 @@
       const MOBILE_SCALE_MULT = IS_MOBILE ? 1.7 : 1.45; // fewer instances in the column, slightly larger phrases
 
       // Exact one-shot choreography timestamps (seconds) — NO falling petal, NO loop
-      const PHASE1_END = 6.2;       // Slower assembly into closed tall rosebud so text is readable
-      const BLOOM_START = 6.4;      // Brief beat, then rose unfurls from outer petals inward
-      const BLOOM_DURATION = 4.8;   // 6.4s -> 11.2s
-      const ANIM_END = 11.2;        // Complete stillness (every petal intact)
+      const PHASE1_END = 4.6;       // Two-speed assembly: sides fast, front slow + readable
+      const BLOOM_START = 4.75;     // Brief beat, then rose unfurls from outer petals inward
+      const BLOOM_DURATION = 2.65;  // 4.75s -> 7.4s, noticeably quicker unfurl
+      const ANIM_END = 7.4;         // Complete stillness (every petal intact)
 
       const container = document.getElementById('rose-container');
 
@@ -546,7 +546,7 @@
         const openPos = new Float32Array(totalCount * 3);
         const budQuat = new Float32Array(totalCount * 4);
         const openQuat = new Float32Array(totalCount * 4);
-        const timing = new Float32Array(totalCount * 4); // (delay, duration, bloomDelay, unused)
+        const timing = new Float32Array(totalCount * 4); // (delay, duration, bloomDelay, flightClass)
         const style = new Float32Array(totalCount * 4);  // (scale, atlasRow, baseAlpha, rimBoost)
         const colors = new Float32Array(totalCount * 3);
         const landTimes = new Float32Array(totalCount);
@@ -559,7 +559,7 @@
         const tmpNorm = new THREE.Vector3();
         const tmpCol = new THREE.Color();
 
-        function pushInstance(bPos, oPos, bQuat, oQuat, col, scale, delay, duration, bloomDelay, baseAlpha, rimBoost) {
+        function pushInstance(bPos, oPos, bQuat, oQuat, col, scale, delay, duration, bloomDelay, baseAlpha, rimBoost, flight) {
           if (cursor >= totalCount) return;
 
           // Ensure shortest-path quaternion interpolation in shader
@@ -586,6 +586,10 @@
           startPos[i3 + 1] = bPos.y + Math.sin(theta) * rr * (1.12 - squash * 0.4)
                              + (rng() - 0.5) * 0.45 + 0.15;
           startPos[i3 + 2] = bPos.z + (rng() - 0.5) * 2.4 + 0.6;
+          // Front phrases start out toward the viewer and drift in slowly,
+          // readable the whole way, then blend back into the petal.
+          if (flight === 1) startPos[i3 + 2] += 0.50 + rng() * 0.45;
+          if (flight === 2) startPos[i3 + 2] += 0.80 + rng() * 0.5;
 
           budPos[i3] = bPos.x;
           budPos[i3 + 1] = bPos.y;
@@ -608,7 +612,7 @@
           timing[i4] = delay;
           timing[i4 + 1] = duration;
           timing[i4 + 2] = bloomDelay;
-          timing[i4 + 3] = 0.0;
+          timing[i4 + 3] = flight || 0; // flight class: 0 side/fast, 1 front/slow, 2 hero front
 
           const atlasRow = Math.floor(rng() * 3);
           style[i4] = scale * MOBILE_SCALE_MULT;
@@ -694,9 +698,27 @@
           const scale = radiusScale * (0.76 + rng() * 0.40) * (0.78 + 0.30 * x);
           const baseAlpha = THREE.MathUtils.clamp(0.9 + lum * 0.1, 0.9, 1.0);
 
-          // Staggered assembly over 0.0s -> 6.2s (inner heart -> outer petals)
-          const delay = (1.0 - uTheta) * 2.15 + x * 0.70 + rng() * 0.95;
-          const duration = 1.90 + rng() * 0.45;
+          // Two-speed assembly. Side/back phrases come in FAST and build
+          // the petal structure early. Front-facing phrases (normal toward
+          // the viewer) come in SLOWLY from the front, billboarded and
+          // readable, blending in together. A hero subset of the front is
+          // bigger, darker and slowest, so people actually read the phrase.
+          const frontScore = tmpNorm.z * 0.72 + tmpNorm.x * 0.18
+            + THREE.MathUtils.clamp(tmpBudPos.z * 0.35, -0.3, 0.3);
+          let flight = 0, delay, duration;
+          if (frontScore > 0.52 && rng() < 0.07 && uTheta < 0.78 && x > 0.32) {
+            flight = 2; // hero front: most noticeable, slowest
+            delay = 1.20 + rng() * 0.80;
+            duration = 2.20 + rng() * 0.40;
+          } else if (frontScore > 0.34) {
+            flight = 1; // front: slow, readable, blends in
+            delay = 0.60 + rng() * 1.20;
+            duration = 2.00 + rng() * 0.60;
+          } else {
+            flight = 0; // sides/back: fast, form the petals
+            delay = rng() * 0.55 + (1.0 - uTheta) * 0.35;
+            duration = 0.85 + rng() * 0.45;
+          }
 
           // Staggered bloom wave: outermost petals (uTheta=0) unfurl first, inner spiral follows
           const bloomDelay = uTheta * 0.85 + rng() * 0.06;
@@ -706,7 +728,7 @@
             tmpBudQuat, tmpOpenQuat,
             tmpCol, scale,
             delay, duration, bloomDelay,
-            baseAlpha, rimBoost
+            baseAlpha, rimBoost, flight
           );
         }
 
@@ -740,7 +762,7 @@
           pushInstance(
             tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
             tmpCol, 0.19 * (0.8 + rng() * 0.35),
-            0.25 + t * 0.70 + rng() * 0.55, 1.95, 0.0,
+            0.15 + t * 0.40 + rng() * 0.30, 1.10, 0.0,
             0.84, 0.22
           );
         }
@@ -783,7 +805,7 @@
           pushInstance(
             tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
             tmpCol, 0.20 * (0.8 + rng() * 0.4),
-            0.35 + v * 0.85 + rng() * 0.60, 2.00, 0.06,
+            0.20 + v * 0.50 + rng() * 0.35, 1.15, 0.06,
             0.82, 0.25
           );
         }
@@ -823,7 +845,7 @@
           pushInstance(
             tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
             tmpCol, 0.20 * (0.78 + rng() * 0.42),
-            0.25 + t * 1.65 + rng() * 0.55, 1.95, 0.0,
+            0.15 + t * 0.90 + rng() * 0.30, 1.10, 0.0,
             0.84, 0.30
           );
         }
@@ -847,7 +869,7 @@
           pushInstance(
             tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
             tmpCol, 0.14 * (1.0 - v * 0.4),
-            0.65 + th.t * 1.25 + rng() * 0.45, 1.90, 0.0,
+            0.35 + th.t * 0.70 + rng() * 0.25, 1.05, 0.0,
             0.82, 0.25
           );
         }
@@ -883,7 +905,7 @@
         attribute vec3 aOpenPos;
         attribute vec4 aBudQuat;
         attribute vec4 aOpenQuat;
-        attribute vec4 aTiming; // x=delay, y=duration, z=bloomDelay
+        attribute vec4 aTiming; // x=delay, y=duration, z=bloomDelay, w=flightClass (0 side, 1 front, 2 hero)
         attribute vec4 aStyle;  // x=scale, y=atlasRow, z=baseAlpha, w=rimBoost
         attribute vec3 aColor;
 
@@ -914,8 +936,13 @@
           float bloomDelay = aTiming.z;
 
           // 1. Phase 1: Assembly into Closed Rosebud
+          float flightClass = aTiming.w;
           float rawLand = clamp((uTime - delay) / duration, 0.0, 1.0);
-          float landEase = easeOutCubic(rawLand);
+          // Sides snap in fast (ease-out). Front phrases travel at a
+          // steady readable pace and blend in (ease-in-out).
+          float landEase = flightClass > 0.5
+            ? easeInOutCubic(rawLand)
+            : easeOutCubic(rawLand);
 
           // 2. Phase 2: Staggered Rose Unfurl (outer petals peel open first, inner spiral heart stays sculpted)
           float bloomProgress = clamp((uTime - uBloomStart - bloomDelay) / (uBloomDuration - bloomDelay * 0.5), 0.0, 1.0);
@@ -929,16 +956,22 @@
           vec3 worldCenter = mix(aStartPos, surfacePos, landEase);
 
           // Gentle horizontal ember-like drift while flying in
-          float flightFactor = (1.0 - landEase) * sin(rawLand * 3.14159265);
+          float flightFactor = (1.0 - landEase) * sin(rawLand * 3.14159265)
+            * (flightClass > 0.5 ? 0.30 : 1.0); // front phrases drift calmly, stay readable
           float swirlA = (1.0 - landEase) * 2.4 + delay * 1.9;
           worldCenter.x += cos(swirlA) * flightFactor * 0.42;
           worldCenter.z += sin(swirlA) * flightFactor * 0.28;
 
-          float alpha = aStyle.z * smoothstep(0.0, 0.18, rawLand);
+          float alpha = aStyle.z * smoothstep(0.0, flightClass > 0.5 ? 0.07 : 0.18, rawLand);
 
           // Compute local vertex offset:
           // While flying -> camera-facing billboard; as it lands -> smoothly slerp to lie TANGENT on 3D petal surface
-          vec3 scaledLocal = vec3(position.x * aStyle.x, position.y * aStyle.x, 0.0);
+          // Front phrases fly bigger so the words read; hero front biggest.
+          // The boost melts away in the last stretch as they settle in.
+          float sizeBoost = flightClass > 1.5 ? 0.80 : (flightClass > 0.5 ? 0.34 : 0.0);
+          float boostHold = 1.0 - smoothstep(0.68, 1.0, rawLand);
+          float flightScale = aStyle.x * (1.0 + sizeBoost * boostHold);
+          vec3 scaledLocal = vec3(position.x * flightScale, position.y * flightScale, 0.0);
 
           vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
           vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -947,7 +980,10 @@
           vec3 tangentOffset = applyQuat(surfaceQuat, scaledLocal);
           vec3 surfNormal = applyQuat(surfaceQuat, vec3(0.0, 0.0, 1.0));
 
-          float orientBlend = smoothstep(0.68, 1.0, landEase);
+          // Front phrases stay camera-facing billboards almost the whole
+          // trip, only turning tangent to the petal at the very end.
+          float orientStart = flightClass > 1.5 ? 0.86 : (flightClass > 0.5 ? 0.80 : 0.55);
+          float orientBlend = smoothstep(orientStart, 1.0, landEase);
           vec3 finalOffset = mix(billboardOffset, tangentOffset, orientBlend);
 
           vec3 worldPos = worldCenter + finalOffset;
@@ -976,7 +1012,11 @@
           float flying = 1.0 - smoothstep(0.55, 1.0, landEase);
           alpha *= mix(1.0, edgeFade, flying);
 
-          vColor = aColor;
+          // Darker ink while traveling so front phrases stand out on white,
+          // easing back to petal shading as they land.
+          float inkBoost = (flightClass > 1.5 ? 0.45 : (flightClass > 0.5 ? 0.26 : 0.0))
+            * (1.0 - landEase);
+          vColor = mix(aColor, vec3(0.015, 0.02, 0.03), inkBoost);
           vAlpha = alpha;
 
           gl_Position = projectionMatrix * mvPosition;
@@ -1090,10 +1130,10 @@
       /* =========================================================================
          8. CAMERA CHOREOGRAPHY (CLOSE BUD -> ELEVATED 3/4 HERO ROSE ~40° ELEV)
          ========================================================================= */
-      // Phase 1 (0 -> 6.2s): Close inside swirling cloud so "i'd probably win" is clearly legible
+      // Phase 1 (0 -> 4.6s): Assembly; slow front phrases stay legible as they come in
       const CAM_P0 = new THREE.Vector3(0.30, 1.30, 4.60);
       const CAM_P1 = new THREE.Vector3(0.90, 1.55, 6.10);
-      // Phase 2 (6.4 -> 11.2s): Pulls back & orbits upward to elevated ~40° hero angle into the spiral heart
+      // Phase 2 (4.75 -> 7.4s): Quicker unfurl, pulls back to elevated ~40° hero angle
       const CAM_P2 = new THREE.Vector3(1.65, 1.95, 7.90); // pulled back + lower: full stem fits, bloom still reads in 3/4
 
       const LOOK_P0 = new THREE.Vector3(0.0, 0.95, 0.0);
@@ -1133,7 +1173,7 @@
       }
 
       /* =========================================================================
-         9. ONE-SHOT ANIMATION LOOP (STOPS AT 11.2s, NO LOOP)
+         9. ONE-SHOT ANIMATION LOOP (STOPS AT 7.4s, NO LOOP)
          ========================================================================= */
       const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let animStartTimestamp = null;
