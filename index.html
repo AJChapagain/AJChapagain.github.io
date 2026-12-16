@@ -161,11 +161,25 @@
     }
 
     #rose-container {
+      position: relative;
       width: min(560px, 100%);
       height: min(680px, 100%);
       background: transparent;
+      overflow: visible;
     }
-    #rose-container canvas { display: block; }
+    /* Canvas is larger than its slot and centered on it, bleeding into the
+       page whitespace (into the hero gap / right margin) so the drawing
+       area has no edge anywhere near the rose. Phrases also fade out
+       elliptically in the shader before reaching any canvas edge. */
+    #rose-container canvas {
+      display: block;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 118%;
+      height: 110%;
+    }
 
     /* MOBILE */
     @media (max-width: 700px) {
@@ -202,6 +216,7 @@
       .link-row { padding: 11px 0; }
       #nav { padding: 0 16px; }
       #rose-container { width: 100%; height: 100%; }
+      #rose-container canvas { width: 112%; height: 116%; }
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -555,13 +570,22 @@
           const i3 = cursor * 3;
           const i4 = cursor * 4;
 
-          // Wide scattered 3D cloud start position
+          // Irregular scattered start: each phrase is displaced from its own
+          // target by a noise-like random offset. Direction is uniform,
+          // distance has a soft falloff (most phrases start near the rose,
+          // a sparse few drift farther), and per-phrase jitter on every axis
+          // breaks up any outline. There is deliberately NO boundary shape:
+          // not a square, not an oval, just thinning scatter like embers.
           const theta = rng() * Math.PI * 2.0;
-          const phi = Math.acos(2.0 * rng() - 1.0);
-          const rad = 1.5 + Math.pow(rng(), 0.6) * 4.0;
-          startPos[i3] = Math.sin(phi) * Math.cos(theta) * rad * 1.05;
-          startPos[i3 + 1] = 0.6 + Math.cos(phi) * rad * 0.78;
-          startPos[i3 + 2] = 0.8 + Math.sin(phi) * Math.sin(theta) * rad * 1.15;
+          // Soft density falloff: gaussian-ish via averaged uniforms
+          const fall = (rng() + rng() + rng()) / 3.0;      // 0..1, centered
+          const rr = 0.20 + fall * fall * 1.65;            // mostly small, rare far
+          const squash = 0.62 + rng() * 0.55;              // per-phrase, no fixed ellipse
+          startPos[i3]     = bPos.x + Math.cos(theta) * rr * squash
+                             + (rng() - 0.5) * 0.55;
+          startPos[i3 + 1] = bPos.y + Math.sin(theta) * rr * (1.12 - squash * 0.4)
+                             + (rng() - 0.5) * 0.45 + 0.15;
+          startPos[i3 + 2] = bPos.z + (rng() - 0.5) * 2.4 + 0.6;
 
           budPos[i3] = bPos.x;
           budPos[i3 + 1] = bPos.y;
@@ -604,7 +628,7 @@
         const receptacleBudget = Math.floor(totalCount * 0.022);
         const stemBudget = Math.floor(totalCount * 0.055);
         const sepalBudget = Math.floor(totalCount * 0.043);
-        const leafBudget = Math.floor(totalCount * 0.060);
+        const leafBudget = 0; // all stem leaves removed at user's request; instances go to petals
         const petalsBudget = totalCount - receptacleBudget - stemBudget - sepalBudget - leafBudget;
 
         // --- B. POPULATE PAUL NYLANDER'S CONTINUOUS 3D ROSE SURFACE ---
@@ -828,53 +852,7 @@
           );
         }
 
-        // --- F. 3 SERRATED CURVED ROSE LEAVES ---
-        const leafSpecs = [
-          { t: 0.34, azimuth: -1.15, length: 1.28, width: 0.52, droop: 0.36 },
-          { t: 0.54, azimuth: 1.05, length: 1.22, width: 0.48, droop: 0.40 },
-          { t: 0.72, azimuth: -0.55, length: 1.05, width: 0.42, droop: 0.34 },
-        ];
-
-        for (let i = 0; i < leafBudget; i++) {
-          const lf = leafSpecs[i % leafSpecs.length];
-          evalStemCenter(lf.t, stemCenter);
-
-          const v = Math.pow(rng(), 0.78);
-          const u = rng() * 2.0 - 1.0;
-
-          const baseW = Math.sin(Math.pow(v, 0.8) * Math.PI);
-          const serration = 1.0 + 0.08 * Math.sin(v * Math.PI * 12.0);
-          const xL = u * baseW * serration * lf.width;
-          const rL = 0.08 + v * lf.length;
-          const yL = Math.sin(v * Math.PI * 0.7) * 0.22 - Math.pow(v, 1.8) * lf.droop + Math.abs(u) * 0.08;
-
-          const cosA = Math.cos(lf.azimuth);
-          const sinA = Math.sin(lf.azimuth);
-          tmpBudPos.set(
-            stemCenter.x + rL * cosA - xL * sinA,
-            stemCenter.y + yL,
-            stemCenter.z + rL * sinA + xL * cosA
-          );
-          tmpOpenPos.copy(tmpBudPos);
-
-          _t1.set(-sinA, 0.1, cosA).normalize();
-          _t2.set(cosA, -0.25, sinA).normalize();
-          _n.crossVectors(_t1, _t2).normalize();
-          _mat.makeBasis(_t1, _t2, _n);
-          tmpBudQuat.setFromRotationMatrix(_mat);
-          tmpOpenQuat.copy(tmpBudQuat);
-
-          const veinBoost = Math.exp(-u * u * 16.0) * 0.30;
-          const lit = THREE.MathUtils.clamp(0.32 + v * 0.44 + veinBoost, 0.22, 1.0);
-          tmpCol.lerpColors(COL_GREEN_DARK, COL_GREEN_BRIGHT, lit);
-
-          pushInstance(
-            tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
-            tmpCol, 0.20 * (0.78 + rng() * 0.42),
-            0.85 + lf.t * 1.10 + v * 0.65 + rng() * 0.55, 2.05, 0.0,
-            0.80, 0.22
-          );
-        }
+        // --- F. STEM LEAVES REMOVED (bare stem, user request) ---
 
         const sortedLandTimes = new Float32Array(landTimes);
         sortedLandTimes.sort();
@@ -981,6 +959,23 @@
           float flightGlow = (1.0 - landEase) * 0.45;
           vGlow = aStyle.w + fresnel * 0.42 * orientBlend + flightGlow;
 
+          // Soft irregular edge fade: while a phrase is still flying, fade
+          // it out well before it reaches any canvas edge, so nothing is
+          // ever cut mid-word and no boundary shape (square or oval) reads.
+          // The fade releases as the phrase lands, so the finished rose is
+          // unaffected.
+          vec4 centerClip = projectionMatrix * viewMatrix * vec4(worldCenter, 1.0);
+          vec2 ndc = centerClip.xy / max(centerClip.w, 0.0001);
+          // Per-phrase ragged threshold (hashed from its delay) so the fade
+          // boundary is irregular noise, never a readable oval or square.
+          float hash = fract(sin(delay * 127.1 + aStyle.y * 311.7) * 43758.5453);
+          float ax = 0.86 + hash * 0.22;
+          float ay = 0.86 + fract(hash * 7.31) * 0.22;
+          float ellipseR = length(vec2(ndc.x / ax, ndc.y / ay));
+          float edgeFade = 1.0 - smoothstep(0.45 + hash * 0.16, 0.92, ellipseR);
+          float flying = 1.0 - smoothstep(0.55, 1.0, landEase);
+          alpha *= mix(1.0, edgeFade, flying);
+
           vColor = aColor;
           vAlpha = alpha;
 
@@ -1000,7 +995,7 @@
           vec4 tex = texture2D(uMap, vUv);
           float outAlpha = tex.a * vAlpha;
           // Crisp alpha cutoff with depthWrite so front rose petals truly occlude back petals
-          if (outAlpha < 0.12) discard;
+          if (outAlpha < 0.03) discard;
 
           // No glow boost on white: ink stays ink
           vec3 col = vColor;
@@ -1015,9 +1010,14 @@
       scene.background = null; // transparent: the white page shows through, no panel
 
       function containerSize() {
+        // Match the oversized canvas CSS (118% x 110% desktop, 112% x 116%
+        // mobile) so the drawing buffer covers the full bleed area.
+        const mobile = window.innerWidth <= 700;
+        const sx = mobile ? 1.12 : 1.18;
+        const sy = mobile ? 1.16 : 1.10;
         return {
-          w: Math.max(50, container.clientWidth || 500),
-          h: Math.max(50, container.clientHeight || 640),
+          w: Math.max(50, (container.clientWidth || 500) * sx),
+          h: Math.max(50, (container.clientHeight || 640) * sy),
         };
       }
       const camera = new THREE.PerspectiveCamera(42, 500 / 640, 0.05, 80);
@@ -1035,7 +1035,7 @@
         const s = containerSize();
         camera.aspect = s.w / s.h;
         camera.updateProjectionMatrix();
-        renderer.setSize(s.w, s.h);
+        renderer.setSize(s.w, s.h, false); // CSS owns display size (oversized canvas)
       }
       fitRenderer();
 
@@ -1091,8 +1091,8 @@
          8. CAMERA CHOREOGRAPHY (CLOSE BUD -> ELEVATED 3/4 HERO ROSE ~40° ELEV)
          ========================================================================= */
       // Phase 1 (0 -> 6.2s): Close inside swirling cloud so "i'd probably win" is clearly legible
-      const CAM_P0 = new THREE.Vector3(0.30, 1.30, 3.30);
-      const CAM_P1 = new THREE.Vector3(0.90, 1.55, 5.40);
+      const CAM_P0 = new THREE.Vector3(0.30, 1.30, 4.60);
+      const CAM_P1 = new THREE.Vector3(0.90, 1.55, 6.10);
       // Phase 2 (6.4 -> 11.2s): Pulls back & orbits upward to elevated ~40° hero angle into the spiral heart
       const CAM_P2 = new THREE.Vector3(1.65, 1.95, 7.90); // pulled back + lower: full stem fits, bloom still reads in 3/4
 
