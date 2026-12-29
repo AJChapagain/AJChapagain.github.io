@@ -161,23 +161,27 @@
     }
 
     #clock-container {
-      position: relative;
-      width: min(560px, 100%);
-      height: min(680px, 100%);
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
       background: transparent;
       overflow: visible;
+      pointer-events: none;
+      z-index: 3;
     }
-    /* Canvas is larger than its slot and centered on it, bleeding into the
-       page whitespace so the clock has no visible edge near the artwork. */
+    /* The canvas covers the whole page, transparently. There is no square,
+       panel, or edge: the clock sits in the right column and its ripple can
+       travel through the entire page, fading with distance. */
     #clock-container canvas {
       display: block;
       position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      width: 118%;
-      height: 110%;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
+    #page { position: relative; z-index: 1; will-change: filter; }
 
     /* MOBILE */
     @media (max-width: 700px) {
@@ -213,12 +217,18 @@
       }
       .link-row { padding: 11px 0; }
       #nav { padding: 0 16px; }
-      #clock-container { width: 100%; height: 100%; }
-      #clock-container canvas { width: 112%; height: 116%; }
+      #clock-container { width: 100vw; height: 100dvh; }
+      #clock-container canvas { width: 100%; height: 100%; }
     }
   </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="page-ripple" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence id="page-ripple-noise" type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7" result="noise"/>
+    <feDisplacementMap id="page-ripple-map" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
 <div id="page">
 
   <nav id="nav">
@@ -349,7 +359,7 @@
     const PULSES = [10.5, 11.35, 12, 12.5, 12.9, 13.25, 13.55];
     const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const spring = a => a <= 0 ? 0 : 1 - Math.exp(-a * 6) * Math.cos(a * 11);
-    let W, H, D, K, start = null, raf;
+    let W, H, D, K, CX = 0, CY = 0, start = null, raf;
 
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -364,10 +374,14 @@
 
     function size() {
       D = Math.min(devicePixelRatio || 1, 2);
-      W = cv.clientWidth; H = cv.clientHeight;
+      W = innerWidth; H = innerHeight;
       cv.width = buf.width = Math.max(1, W * D);
       cv.height = buf.height = Math.max(1, H * D);
-      K = Math.min(W, H) / (R * 2.8);
+      const slot = document.getElementById('right').getBoundingClientRect();
+      CX = slot.left + slot.width / 2;
+      CY = slot.top + slot.height / 2;
+      K = W < 700 ? slot.width / 760 : Math.min(slot.width, slot.height, 620) / (R * 2.8);
+      faceK = 0;
     }
     function path(pts) { g.beginPath(); pts.forEach(p => g.lineTo(p[0], p[1])); }
     function stroke(pts, w, a) { g.lineWidth = w; g.globalAlpha = a; path(pts); g.stroke(); }
@@ -559,41 +573,80 @@
       if (a < 1.3) { g.strokeStyle = GOLD; ring(30 + a * 520, 2, .5 * (1 - a / 1.3), 0, TAU); }
     }
     function ripple(t, c) {
-      bg.drawImage(cv, 0, 0); g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
+      bg.clearRect(0, 0, buf.width, buf.height);
+      bg.drawImage(cv, 0, 0);
+      g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
+      g.clearRect(0, 0, cv.width, cv.height);
       const step = Math.ceil(4 * D);
       for (let y = 0; y < cv.height; y += step) {
-        const d = Math.abs(y / D - H / 2);
-        let dx = Math.sin(y / D * .11 + t * 63) * 6 * c * c;
+        const d = Math.abs(y / D - CY);
+        const fall = Math.exp(-d / Math.max(260, H * .52));
+        let dx = Math.sin(y / D * .11 + t * 63) * 5 * c * c * fall;
         PULSES.forEach(s => {
           const age = t - s; if (age < 0 || age > 1.1) return;
-          const q = (d - (R + age * 650) * K) / 34;
-          dx += Math.exp(-q*q) * Math.sin(d*.22+t*40) * (7+14*c) * (1-age/1.1);
+          const q = (d - (R + age * 650) * K) / 42;
+          dx += Math.exp(-q*q) * Math.sin(d*.22+t*40) * (5+11*c) * (1-age/1.1) * (0.25 + 0.75 * fall);
         });
         g.drawImage(buf, 0, y, cv.width, step, dx*D, y, cv.width, step);
       }
     }
+    function pageRipples(t, c) {
+      if (c <= 0.01) return;
+      const maxR = Math.hypot(Math.max(CX, W-CX), Math.max(CY, H-CY));
+      g.save(); g.translate(CX, CY);
+      for (let i = 0; i < 6; i++) {
+        const u = ((t * .42 + i / 6) % 1);
+        const r = R * K + u * maxR;
+        const a = (1-u) * (1-u) * .20 * c;
+        g.beginPath(); g.arc(0, 0, r, 0, TAU);
+        g.strokeStyle = `rgba(20,18,16,${a})`;
+        g.lineWidth = 1 + 2 * (1-u); g.stroke();
+      }
+      PULSES.forEach(s => {
+        const age = t - s; if (age < 0 || age > 1.1) return;
+        const r = (R + age * 650) * K;
+        const a = .30 * (1-age/1.1) * Math.exp(-r / Math.max(320, maxR * .62));
+        g.beginPath(); g.arc(0, 0, r, 0, TAU);
+        g.strokeStyle = `rgba(20,18,16,${a})`; g.lineWidth = 2; g.stroke();
+      });
+      g.restore();
+    }
+    const pageEl = document.getElementById('page');
+    const rippleMap = document.getElementById('page-ripple-map');
+    const rippleNoise = document.getElementById('page-ripple-noise');
     function frame(now) {
       if (start === null) start = now;
-      const t = (now - start) / 1000;
+      const elapsed = (now - start) / 1000;
+      /* Five seconds to the break, then the broken clock stays alive slowly. */
+      const t = elapsed < 5 ? elapsed * (BREAK / 5) : BREAK + (elapsed - 5) * .75;
       g.setTransform(D,0,0,D,0,0); g.globalAlpha = 1; g.clearRect(0,0,W,H);
       const c = t < BREAK ? Math.pow(sm((t - WILD - .4) / 4.6), 1.4) : 0;
       const hit = t >= BREAK ? Math.exp(-(t-BREAK)*10) * Math.sin((t-BREAK)*80) * 14 : 0;
       const qx = (Math.sin(t*71)+.6*Math.sin(t*133))*9*c + hit;
       const qy = (Math.cos(t*89)+.5*Math.sin(t*151))*8*c;
-      g.save(); g.translate(W/2+qx,H/2+qy); g.rotate(Math.sin(t*53)*.025*c); g.scale(K,K); g.strokeStyle=INK;
+      g.save(); g.translate(CX+qx,CY+qy); g.rotate(Math.sin(t*53)*.025*c); g.scale(K,K); g.strokeStyle=INK;
       if (t < BREAK) {
         PULSES.forEach(s => { const age=t-s; if(age>0&&age<1.1) ring(R+age*650,1.4,.3*(1-age/1.1),0,TAU); });
         clock(t,c);
         for (let i=0;i<N;i++) fracture(i, sm((t-CRACK-(i%3)*.09)/.55));
       } else broken(t);
       g.restore();
+      pageRipples(t, c);
+      if (c > .02) {
+        pageEl.style.filter = 'url(#page-ripple)';
+        rippleMap.setAttribute('scale', String(8 * c * c));
+        rippleNoise.setAttribute('baseFrequency', `${0.010 + .006*c} ${0.075 + .05*c}`);
+      } else if (pageEl.style.filter) {
+        pageEl.style.filter = '';
+        rippleMap.setAttribute('scale', '0');
+      }
       if (c) ripple(t,c);
       raf = requestAnimationFrame(frame);
     }
     function play() { cancelAnimationFrame(raf); start = null; raf = requestAnimationFrame(frame); }
     addEventListener('resize', size);
-    cv.addEventListener('pointerdown', () => {
-      if (start !== null && performance.now() - start > (BREAK + 1.5) * 1000) play();
+    addEventListener('pointerdown', () => {
+      if (start !== null && performance.now() - start > 6500) play();
     });
     size(); play();
   })();
