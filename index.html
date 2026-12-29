@@ -160,7 +160,7 @@
       min-height: 0;
     }
 
-    #rose-container {
+    #clock-container {
       position: relative;
       width: min(560px, 100%);
       height: min(680px, 100%);
@@ -168,10 +168,8 @@
       overflow: visible;
     }
     /* Canvas is larger than its slot and centered on it, bleeding into the
-       page whitespace (into the hero gap / right margin) so the drawing
-       area has no edge anywhere near the rose. Phrases also fade out
-       elliptically in the shader before reaching any canvas edge. */
-    #rose-container canvas {
+       page whitespace so the clock has no visible edge near the artwork. */
+    #clock-container canvas {
       display: block;
       position: absolute;
       left: 50%;
@@ -215,11 +213,10 @@
       }
       .link-row { padding: 11px 0; }
       #nav { padding: 0 16px; }
-      #rose-container { width: 100%; height: 100%; }
-      #rose-container canvas { width: 112%; height: 116%; }
+      #clock-container { width: 100%; height: 100%; }
+      #clock-container canvas { width: 112%; height: 116%; }
     }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 </head>
 <body>
 <div id="page">
@@ -295,7 +292,7 @@
       </div>
 
       <div id="right">
-        <div id="rose-container" role="img" aria-label="A rose made of the words i'd probably win"></div>
+        <div id="clock-container" role="img" aria-label="A clock builds itself, spins out of control and cracks"><canvas id="clock-canvas"></canvas></div>
       </div>
 
     </div>
@@ -341,880 +338,266 @@
     requestAnimationFrame(pulse);
   })();
 
-  /* ROSE — i'd probably win (plays once) */
-    (function () {
-      'use strict';
-
-      /* =========================================================================
-         1. CONFIGURATION & ONE-SHOT TIMELINE
-         ========================================================================= */
-      const IS_MOBILE = window.innerWidth < 768;
-      const TARGET_COUNT = IS_MOBILE ? 10000 : 12000;
-      const MOBILE_SCALE_MULT = IS_MOBILE ? 1.7 : 1.45; // fewer instances in the column, slightly larger phrases
-
-      // Exact one-shot choreography timestamps (seconds) — NO falling petal, NO loop
-      const PHASE1_END = 4.6;       // Two-speed assembly: sides fast, front slow + readable
-      const BLOOM_START = 4.75;     // Brief beat, then rose unfurls from outer petals inward
-      const BLOOM_DURATION = 2.65;  // 4.75s -> 7.4s, noticeably quicker unfurl
-      const ANIM_END = 7.4;         // Complete stillness (every petal intact)
-
-      const container = document.getElementById('rose-container');
-
-
-      /* =========================================================================
-         2. DETERMINISTIC PRNG (MULBERRY32)
-         ========================================================================= */
-      function mulberry32(seed) {
-        let a = seed >>> 0;
-        return function () {
-          a |= 0;
-          a = (a + 0x6d2b79f5) | 0;
-          let t = Math.imul(a ^ (a >>> 15), 1 | a);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-      const rng = mulberry32(20261215);
-
-      /* =========================================================================
-         3. HIGH-RES VERTICAL TEXTURE ATLAS (1024 x 512, 3 SERIF VARIANTS)
-         ========================================================================= */
-      function createPhraseAtlas() {
-        const canvas = document.createElement('canvas');
-        canvas.width = 1024;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        const phrase = "i'd probably win";
-        const rowH = canvas.height / 3;
-        const variants = [
-          '600 84px Georgia, "Times New Roman", serif',
-          'italic 600 84px Georgia, "Times New Roman", serif',
-          '500 80px "Times New Roman", Georgia, serif',
-        ];
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        for (let r = 0; r < 3; r++) {
-          const cy = r * rowH + rowH * 0.52;
-          ctx.font = variants[r];
-
-          // Crisp dark-on-white text: atlas stays white, instance color does the shading
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(phrase, canvas.width * 0.5, cy);
-        }
-
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = true;
-        texture.needsUpdate = true;
-        return texture;
-      }
-
-      /* =========================================================================
-         4. PAUL NYLANDER'S PARAMETRIC 3D ROSE EQUATION & LIGHTING CONSTANTS
-         ========================================================================= */
-      const DEG2RAD = Math.PI / 180;
-      const BLOOM_ORIGIN_Y = 0.55;
-      const ROSE_SCALE = 1.95;
-
-      // Exact Nylander angular span: -2*PI (outermost reflexed petals) -> 15*PI (tight inner spiral heart)
-      const THETA_MIN = -2.0 * Math.PI;
-      const THETA_MAX = 15.0 * Math.PI;
-      const THETA_SPAN = THETA_MAX - THETA_MIN;
-
-      const LIGHT_KEY = new THREE.Vector3(0.45, 0.85, 0.52).normalize();
-      const LIGHT_RIM = new THREE.Vector3(-0.62, 0.58, -0.52).normalize();
-      const LIGHT_FILL = new THREE.Vector3(-0.38, 0.25, 0.88).normalize();
-
-      // Dark-on-white inversion of the original palette: luminance now maps to ink density.
-      // Crevices (low lum) = pale grey, mid petals = slate, lit rims/lips (high lum) = near-black charcoal.
-      const COL_PETAL_DEEP = new THREE.Color('#454e59');
-      const COL_PETAL_MID = new THREE.Color('#161a20');
-      const COL_PETAL_BRIGHT = new THREE.Color('#000000');
-
-      // Muted green dark enough to read on white
-      const COL_GREEN_DARK = new THREE.Color('#123a24');
-      const COL_GREEN_MID = new THREE.Color('#1f5638');
-      const COL_GREEN_BRIGHT = new THREE.Color('#256b44');
-
-      /**
-       * Evaluate Paul Nylander's continuous 3D parametric Rose surface at:
-       *   x in [0, 1]            (0 = base/center, 1 = curled upper petal lip)
-       *   theta in [-2PI, 15PI]  (8.5 continuous golden-like spiral revolutions)
-       *   openScale              (0.36 = tightly furled rosebud, 0.94 = full classic open rose)
-       */
-      function evalNylanderRosePoint(x, theta, openScale, out) {
-        const phi = openScale * (Math.PI * 0.5) * Math.exp(-theta / (8.0 * Math.PI));
-
-        // True mathematical modulo for negative theta so petal lobes never glitch
-        const twoPi = Math.PI * 2.0;
-        const modAngle = (((3.6 * theta) % twoPi) + twoPi) % twoPi;
-        const m = 1.0 - modAngle / Math.PI;
-        const inner = 1.25 * m * m - 0.25;
-        const X = 1.0 - 0.5 * inner * inner;
-
-        const sinPhi = Math.sin(phi);
-        const cosPhi = Math.cos(phi);
-
-        // Classic rose S-curve: cupped belly around x=0.4, rolled-back lip for x > 0.78
-        const tLip = 1.27689 * x - 1.0;
-        const y = 1.95653 * x * x * tLip * tLip * sinPhi;
-
-        const r = Math.max(0.0005, X * (x * sinPhi + y * cosPhi)) * ROSE_SCALE;
-        const h = X * (x * cosPhi - y * sinPhi) * ROSE_SCALE;
-
-        out.set(
-          r * Math.sin(theta),
-          BLOOM_ORIGIN_Y + h,
-          r * Math.cos(theta)
-        );
-        return out;
-      }
-
-      // Reusable scratch vectors/matrices for surface tangent frame computation
-      const _p0 = new THREE.Vector3();
-      const _pt = new THREE.Vector3();
-      const _px = new THREE.Vector3();
-      const _dt = new THREE.Vector3();
-      const _dx = new THREE.Vector3();
-      const _norm = new THREE.Vector3();
-      const _binorm = new THREE.Vector3();
-      const _mat = new THREE.Matrix4();
-
-      /**
-       * Compute surface tangent frame quaternion on Nylander's rose:
-       *   X-axis along dP/dtheta (words flow smoothly around the rose spiral),
-       *   Y-axis along dP/dx (up toward the curled petal lip),
-       *   Z-axis along outward surface normal.
-       */
-      function evalNylanderRoseFrame(x, theta, openScale, outPos, outQuat, outNormal) {
-        evalNylanderRosePoint(x, theta, openScale, outPos);
-
-        const epsT = 0.012;
-        const epsX = 0.012;
-        const x1 = Math.min(1.0, x + epsX);
-        const x0 = Math.max(0.002, x - epsX);
-
-        evalNylanderRosePoint(x, theta + epsT, openScale, _pt);
-        evalNylanderRosePoint(x, theta - epsT, openScale, _p0);
-        _dt.subVectors(_pt, _p0);
-        if (_dt.lengthSq() < 1e-8) _dt.set(1, 0, 0);
-        else _dt.normalize();
-
-        evalNylanderRosePoint(x1, theta, openScale, _px);
-        evalNylanderRosePoint(x0, theta, openScale, _p0);
-        _dx.subVectors(_px, _p0);
-        if (_dx.lengthSq() < 1e-8) _dx.set(0, 1, 0);
-        else _dx.normalize();
-
-        _norm.crossVectors(_dt, _dx);
-        if (_norm.lengthSq() < 1e-8) _norm.set(0, 1, 0);
-        else _norm.normalize();
-
-        // Ensure outward normal points generally away from the center axis / upward
-        if (_norm.x * outPos.x + _norm.z * outPos.z + _norm.y * 0.35 < 0) {
-          _norm.negate();
-        }
-
-        _binorm.crossVectors(_norm, _dt).normalize();
-        _mat.makeBasis(_dt, _binorm, _norm);
-        outQuat.setFromRotationMatrix(_mat);
-        if (outNormal) outNormal.copy(_norm);
-      }
-
-      /**
-       * Evaluate slender S-curved stem center at t in [0, 1] (top to bottom).
-       */
-      function evalStemCenter(t, out) {
-        const y = BLOOM_ORIGIN_Y - 0.12 - t * 3.75;
-        const x = Math.sin(t * Math.PI * 1.1) * 0.22 - t * 0.10;
-        const z = Math.cos(t * Math.PI * 0.85) * 0.08 - 0.08;
-        out.set(x, y, z);
-        return out;
-      }
-
-      /**
-       * Build all 22,186 (or 11,500 on mobile) instanced attributes.
-       */
-      function buildRoseInstances(totalCount) {
-        const startPos = new Float32Array(totalCount * 3);
-        const budPos = new Float32Array(totalCount * 3);
-        const openPos = new Float32Array(totalCount * 3);
-        const budQuat = new Float32Array(totalCount * 4);
-        const openQuat = new Float32Array(totalCount * 4);
-        const timing = new Float32Array(totalCount * 4); // (delay, duration, bloomDelay, flightClass)
-        const style = new Float32Array(totalCount * 4);  // (scale, atlasRow, baseAlpha, rimBoost)
-        const colors = new Float32Array(totalCount * 3);
-        const landTimes = new Float32Array(totalCount);
-
-        let cursor = 0;
-        const tmpBudPos = new THREE.Vector3();
-        const tmpOpenPos = new THREE.Vector3();
-        const tmpBudQuat = new THREE.Quaternion();
-        const tmpOpenQuat = new THREE.Quaternion();
-        const tmpNorm = new THREE.Vector3();
-        const tmpCol = new THREE.Color();
-
-        function pushInstance(bPos, oPos, bQuat, oQuat, col, scale, delay, duration, bloomDelay, baseAlpha, rimBoost, flight) {
-          if (cursor >= totalCount) return;
-
-          // Ensure shortest-path quaternion interpolation in shader
-          if (bQuat.dot(oQuat) < 0) {
-            oQuat.set(-oQuat.x, -oQuat.y, -oQuat.z, -oQuat.w);
-          }
-
-          const i3 = cursor * 3;
-          const i4 = cursor * 4;
-
-          // Irregular scattered start: each phrase is displaced from its own
-          // target by a noise-like random offset. Direction is uniform,
-          // distance has a soft falloff (most phrases start near the rose,
-          // a sparse few drift farther), and per-phrase jitter on every axis
-          // breaks up any outline. There is deliberately NO boundary shape:
-          // not a square, not an oval, just thinning scatter like embers.
-          const theta = rng() * Math.PI * 2.0;
-          // Soft density falloff: gaussian-ish via averaged uniforms
-          const fall = (rng() + rng() + rng()) / 3.0;      // 0..1, centered
-          const rr = 0.20 + fall * fall * 1.65;            // mostly small, rare far
-          const squash = 0.62 + rng() * 0.55;              // per-phrase, no fixed ellipse
-          startPos[i3]     = bPos.x + Math.cos(theta) * rr * squash
-                             + (rng() - 0.5) * 0.55;
-          startPos[i3 + 1] = bPos.y + Math.sin(theta) * rr * (1.12 - squash * 0.4)
-                             + (rng() - 0.5) * 0.45 + 0.15;
-          startPos[i3 + 2] = bPos.z + (rng() - 0.5) * 2.4 + 0.6;
-          // Front phrases start out toward the viewer and drift in slowly,
-          // readable the whole way, then blend back into the petal.
-          if (flight === 1) startPos[i3 + 2] += 0.50 + rng() * 0.45;
-          if (flight === 2) startPos[i3 + 2] += 0.80 + rng() * 0.5;
-
-          budPos[i3] = bPos.x;
-          budPos[i3 + 1] = bPos.y;
-          budPos[i3 + 2] = bPos.z;
-
-          openPos[i3] = oPos.x;
-          openPos[i3 + 1] = oPos.y;
-          openPos[i3 + 2] = oPos.z;
-
-          budQuat[i4] = bQuat.x;
-          budQuat[i4 + 1] = bQuat.y;
-          budQuat[i4 + 2] = bQuat.z;
-          budQuat[i4 + 3] = bQuat.w;
-
-          openQuat[i4] = oQuat.x;
-          openQuat[i4 + 1] = oQuat.y;
-          openQuat[i4 + 2] = oQuat.z;
-          openQuat[i4 + 3] = oQuat.w;
-
-          timing[i4] = delay;
-          timing[i4 + 1] = duration;
-          timing[i4 + 2] = bloomDelay;
-          timing[i4 + 3] = flight || 0; // flight class: 0 side/fast, 1 front/slow, 2 hero front
-
-          const atlasRow = Math.floor(rng() * 3);
-          style[i4] = scale * MOBILE_SCALE_MULT;
-          style[i4 + 1] = atlasRow;
-          style[i4 + 2] = baseAlpha;
-          style[i4 + 3] = rimBoost;
-
-          colors[i3] = col.r;
-          colors[i3 + 1] = col.g;
-          colors[i3 + 2] = col.b;
-
-          landTimes[cursor] = delay + duration;
-          cursor++;
-        }
-
-        // --- A. INSTANCE BUDGET ALLOCATION ---
-        const receptacleBudget = Math.floor(totalCount * 0.022);
-        const stemBudget = Math.floor(totalCount * 0.055);
-        const sepalBudget = Math.floor(totalCount * 0.043);
-        const leafBudget = 0; // all stem leaves removed at user's request; instances go to petals
-        const petalsBudget = totalCount - receptacleBudget - stemBudget - sepalBudget - leafBudget;
-
-        // --- B. POPULATE PAUL NYLANDER'S CONTINUOUS 3D ROSE SURFACE ---
-        // 78% structured surface body + 22% luminous curled upper petal rims (x in [0.89, 1.0])
-        const rimBudget = Math.floor(petalsBudget * 0.22);
-        const bodyBudget = petalsBudget - rimBudget;
-        const twoPi = Math.PI * 2.0;
-
-        // Structured spiral rings along x so text flows like delicate engraved lace
-        const numXStrips = 22;
-
-        for (let k = 0; k < petalsBudget; k++) {
-          const isRim = k >= bodyBudget;
-
-          // Bias theta slightly toward outer/mid petals (larger surface area) while keeping the spiral heart crisp
-          const uTheta = Math.pow(rng(), 1.18); // 0 = outermost (-2PI), 1 = tightest inner spiral (15PI)
-          const theta = THETA_MIN + uTheta * THETA_SPAN;
-
-          let x;
-          if (!isRim) {
-            const strip = Math.floor((k / bodyBudget) * numXStrips);
-            const xBase = Math.pow((strip + 0.5) / numXStrips, 0.62);
-            x = THREE.MathUtils.clamp(xBase + (rng() - 0.5) * 0.042, 0.06, 0.99);
-          } else {
-            // Crisp luminous upper rolled lip of every single spiral petal
-            x = 0.89 + rng() * 0.11;
-          }
-
-          // Compute both CLOSED ROSEBUD (0.36) and FULL CLASSIC OPEN ROSE (0.94) tangent frames
-          evalNylanderRoseFrame(x, theta, 0.36, tmpBudPos, tmpBudQuat, null);
-          evalNylanderRoseFrame(x, theta, 0.94, tmpOpenPos, tmpOpenQuat, tmpNorm);
-
-          // Petal lobe coordinate (0 at cleft crease between petals, 1 at broad petal crown)
-          const modAngle = (((3.6 * theta) % twoPi) + twoPi) % twoPi;
-          const lobeDistFromEdge = Math.sin(modAngle * 0.5); // 0 at V-cleft, 1 at petal center
-
-          // Sculptural 3D lighting + deep spiral ambient occlusion
-          const ndlKey = Math.max(0.0, tmpNorm.dot(LIGHT_KEY));
-          const ndlBack = Math.max(0.0, -tmpNorm.dot(LIGHT_KEY)) * 0.24;
-          const ndlRim = Math.pow(Math.max(0.0, tmpNorm.dot(LIGHT_RIM)), 1.6);
-          const ndlFill = Math.max(0.0, tmpNorm.dot(LIGHT_FILL)) * 0.22;
-
-          // Deep shadow at petal bases (x near 0) and inside the tight spiral heart (uTheta near 1)
-          const baseAO = 0.12 + 0.88 * Math.pow(x, 1.15);
-          const heartAO = 1.0 - 0.38 * Math.pow(uTheta, 1.4) * (1.0 - x * 0.65);
-          const cleftAO = 0.58 + 0.42 * Math.pow(lobeDistFromEdge, 0.6);
-
-          // Luminous highlight along every rolled-back upper lip so individual petals separate unmistakably
-          const lipFactor = x > 0.84 ? Math.pow((x - 0.84) / 0.16, 1.4) * 0.58 : 0.0;
-
-          let lum = (0.10 + ndlKey * 0.72 + ndlBack + ndlRim * 0.35 + ndlFill) * baseAO * heartAO * cleftAO + lipFactor;
-          lum = THREE.MathUtils.clamp(lum, 0.06, 1.0);
-
-          if (lum < 0.52) {
-            tmpCol.lerpColors(COL_PETAL_DEEP, COL_PETAL_MID, lum / 0.52);
-          } else {
-            tmpCol.lerpColors(COL_PETAL_MID, COL_PETAL_BRIGHT, (lum - 0.52) / 0.48);
-          }
-
-          const rimBoost = isRim ? 0.42 : lipFactor * 0.55;
-          // Smaller, finer text in the tight inner spiral heart; slightly fuller on outer petals
-          const radiusScale = 0.145 + (1.0 - uTheta) * 0.085;
-          const scale = radiusScale * (0.76 + rng() * 0.40) * (0.78 + 0.30 * x);
-          const baseAlpha = THREE.MathUtils.clamp(0.9 + lum * 0.1, 0.9, 1.0);
-
-          // Two-speed assembly. Side/back phrases come in FAST and build
-          // the petal structure early. Front-facing phrases (normal toward
-          // the viewer) come in SLOWLY from the front, billboarded and
-          // readable, blending in together. A hero subset of the front is
-          // bigger, darker and slowest, so people actually read the phrase.
-          const frontScore = tmpNorm.z * 0.72 + tmpNorm.x * 0.18
-            + THREE.MathUtils.clamp(tmpBudPos.z * 0.35, -0.3, 0.3);
-          let flight = 0, delay, duration;
-          if (frontScore > 0.52 && rng() < 0.07 && uTheta < 0.78 && x > 0.32) {
-            flight = 2; // hero front: most noticeable, slowest
-            delay = 1.20 + rng() * 0.80;
-            duration = 2.20 + rng() * 0.40;
-          } else if (frontScore > 0.34) {
-            flight = 1; // front: slow, readable, blends in
-            delay = 0.60 + rng() * 1.20;
-            duration = 2.00 + rng() * 0.60;
-          } else {
-            flight = 0; // sides/back: fast, form the petals
-            delay = rng() * 0.55 + (1.0 - uTheta) * 0.35;
-            duration = 0.85 + rng() * 0.45;
-          }
-
-          // Staggered bloom wave: outermost petals (uTheta=0) unfurl first, inner spiral follows
-          const bloomDelay = uTheta * 0.85 + rng() * 0.06;
-
-          pushInstance(
-            tmpBudPos, tmpOpenPos,
-            tmpBudQuat, tmpOpenQuat,
-            tmpCol, scale,
-            delay, duration, bloomDelay,
-            baseAlpha, rimBoost, flight
-          );
-        }
-
-        // --- D0. ROUNDED GREEN RECEPTACLE BASE UNDER THE PETALS ---
-        const _up = new THREE.Vector3(0, 1, 0);
-        const _t1 = new THREE.Vector3();
-        const _t2 = new THREE.Vector3();
-        const _n = new THREE.Vector3();
-
-        for (let i = 0; i < receptacleBudget; i++) {
-          const t = rng(); // 0 = top under petals, 1 = taper into stem
-          const az = rng() * Math.PI * 2.0;
-          const rProfile = 0.10 + Math.sin(t * Math.PI * 0.85) * 0.24;
-          const y = BLOOM_ORIGIN_Y - 0.16 - t * 0.34;
-          const nx = Math.cos(az);
-          const nz = Math.sin(az);
-
-          tmpBudPos.set(nx * rProfile, y, nz * rProfile);
-          tmpOpenPos.copy(tmpBudPos);
-
-          _n.set(nx, -0.25, nz).normalize();
-          _t1.crossVectors(_up, _n).normalize();
-          _t2.crossVectors(_n, _t1).normalize();
-          _mat.makeBasis(_t1, _t2, _n);
-          tmpBudQuat.setFromRotationMatrix(_mat);
-          tmpOpenQuat.copy(tmpBudQuat);
-
-          const lit = THREE.MathUtils.clamp(0.32 + Math.max(0, _n.dot(LIGHT_KEY)) * 0.68, 0.22, 1.0);
-          tmpCol.lerpColors(COL_GREEN_DARK, COL_GREEN_BRIGHT, lit);
-
-          pushInstance(
-            tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
-            tmpCol, 0.19 * (0.8 + rng() * 0.35),
-            0.15 + t * 0.40 + rng() * 0.30, 1.10, 0.0,
-            0.84, 0.22
-          );
-        }
-
-        // --- D. 5 SLENDER POINTED SEPALS (HUG BUD -> PEEL BACK BENEATH OUTER PETALS) ---
-        const sepalCount = 5;
-        for (let i = 0; i < sepalBudget; i++) {
-          const sIdx = i % sepalCount;
-          const az = (sIdx / sepalCount) * Math.PI * 2.0 + 0.25;
-          const v = Math.pow(rng(), 0.78);
-          const u = (rng() * 2.0 - 1.0) * (1.0 - v * 0.90);
-
-          const cosA = Math.cos(az);
-          const sinA = Math.sin(az);
-
-          // Closed bud: sepals hug upward around the base of the bud
-          const rBud = 0.28 + Math.sin(v * Math.PI * 0.65) * 0.34 + v * 0.18;
-          const yBud = BLOOM_ORIGIN_Y - 0.20 + v * 0.68 - Math.pow(v, 2.2) * 0.12;
-          tmpBudPos.set(u * 0.18 * cosA + rBud * sinA, yBud, -u * 0.18 * sinA + rBud * cosA);
-
-          // Open bloom: sepals peel softly back beneath the outer petals
-          const rOpen = 0.30 + v * 0.88;
-          const yOpen = BLOOM_ORIGIN_Y - 0.20 - Math.pow(v, 1.45) * 0.56;
-          tmpOpenPos.set(u * 0.20 * cosA + rOpen * sinA, yOpen, -u * 0.20 * sinA + rOpen * cosA);
-
-          _t1.set(cosA, 0, -sinA).normalize();
-          _t2.set(sinA, 0.45, cosA).normalize();
-          _n.crossVectors(_t1, _t2).normalize();
-          _mat.makeBasis(_t1, _t2, _n);
-          tmpBudQuat.setFromRotationMatrix(_mat);
-
-          _t2.set(sinA, -0.45, cosA).normalize();
-          _n.crossVectors(_t1, _t2).normalize();
-          _mat.makeBasis(_t1, _t2, _n);
-          tmpOpenQuat.setFromRotationMatrix(_mat);
-
-          const shade = 0.3 + 0.7 * v;
-          tmpCol.lerpColors(COL_GREEN_DARK, COL_GREEN_BRIGHT, shade);
-
-          pushInstance(
-            tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
-            tmpCol, 0.20 * (0.8 + rng() * 0.4),
-            0.20 + v * 0.50 + rng() * 0.35, 1.15, 0.06,
-            0.82, 0.25
-          );
-        }
-
-        // --- E. SLENDER S-CURVED STEM WITH SUBTLE THORNS ---
-        const stemCenter = new THREE.Vector3();
-        const thornPositions = [
-          { t: 0.24, az: 0.8 },
-          { t: 0.48, az: 3.4 },
-          { t: 0.72, az: 1.6 },
-        ];
-        const thornCount = Math.floor(stemBudget * 0.08);
-        const mainStemCount = stemBudget - thornCount;
-
-        for (let i = 0; i < mainStemCount; i++) {
-          const t = rng();
-          evalStemCenter(t, stemCenter);
-
-          const angle = rng() * Math.PI * 2.0;
-          const radius = 0.085 * (1.0 - t * 0.18) + (rng() - 0.5) * 0.015;
-          const nx = Math.cos(angle);
-          const nz = Math.sin(angle);
-
-          tmpBudPos.set(stemCenter.x + nx * radius, stemCenter.y, stemCenter.z + nz * radius);
-          tmpOpenPos.copy(tmpBudPos);
-
-          _n.set(nx, 0.05, nz).normalize();
-          _t1.crossVectors(_up, _n).normalize();
-          _t2.crossVectors(_n, _t1).normalize();
-          _mat.makeBasis(_t1, _t2, _n);
-          tmpBudQuat.setFromRotationMatrix(_mat);
-          tmpOpenQuat.copy(tmpBudQuat);
-
-          const lit = THREE.MathUtils.clamp(0.35 + Math.max(0, _n.dot(LIGHT_KEY)) * 0.65, 0.25, 1.0);
-          tmpCol.lerpColors(COL_GREEN_DARK, COL_GREEN_BRIGHT, lit);
-
-          pushInstance(
-            tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
-            tmpCol, 0.20 * (0.78 + rng() * 0.42),
-            0.15 + t * 0.90 + rng() * 0.30, 1.10, 0.0,
-            0.84, 0.30
-          );
-        }
-
-        for (let i = 0; i < thornCount; i++) {
-          const th = thornPositions[i % thornPositions.length];
-          evalStemCenter(th.t, stemCenter);
-          const v = rng();
-          const rad = 0.08 + v * 0.16;
-          const cosA = Math.cos(th.az);
-          const sinA = Math.sin(th.az);
-          tmpBudPos.set(
-            stemCenter.x + cosA * rad,
-            stemCenter.y - v * 0.08,
-            stemCenter.z + sinA * rad
-          );
-          tmpOpenPos.copy(tmpBudPos);
-          tmpBudQuat.identity();
-          tmpOpenQuat.identity();
-          tmpCol.lerpColors(COL_GREEN_DARK, COL_GREEN_BRIGHT, 0.55 + v * 0.45);
-          pushInstance(
-            tmpBudPos, tmpOpenPos, tmpBudQuat, tmpOpenQuat,
-            tmpCol, 0.14 * (1.0 - v * 0.4),
-            0.35 + th.t * 0.70 + rng() * 0.25, 1.05, 0.0,
-            0.82, 0.25
-          );
-        }
-
-        // --- F. STEM LEAVES REMOVED (bare stem, user request) ---
-
-        const sortedLandTimes = new Float32Array(landTimes);
-        sortedLandTimes.sort();
-
-        return {
-          startPos,
-          budPos,
-          openPos,
-          budQuat,
-          openQuat,
-          timing,
-          style,
-          colors,
-          sortedLandTimes,
-        };
-      }
-
-      /* =========================================================================
-         5. CUSTOM GLSL SHADERS (BILLBOARD FLIGHT -> TANGENT SLERP -> ROSE BLOOM)
-         ========================================================================= */
-      const vertexShader = /* glsl */ `
-        uniform float uTime;
-        uniform float uBloomStart;
-        uniform float uBloomDuration;
-
-        attribute vec3 aStartPos;
-        attribute vec3 aBudPos;
-        attribute vec3 aOpenPos;
-        attribute vec4 aBudQuat;
-        attribute vec4 aOpenQuat;
-        attribute vec4 aTiming; // x=delay, y=duration, z=bloomDelay, w=flightClass (0 side, 1 front, 2 hero)
-        attribute vec4 aStyle;  // x=scale, y=atlasRow, z=baseAlpha, w=rimBoost
-        attribute vec3 aColor;
-
-        varying vec2 vUv;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vGlow;
-
-        float easeOutCubic(float t) {
-          return 1.0 - pow(1.0 - t, 3.0);
-        }
-
-        float easeInOutCubic(float t) {
-          return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5;
-        }
-
-        vec3 applyQuat(vec4 q, vec3 v) {
-          return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
-        }
-
-        void main() {
-          // Select one of the 3 serif typography variants from the vertical atlas
-          float row = aStyle.y;
-          vUv = vec2(uv.x, (uv.y + row) / 3.0);
-
-          float delay = aTiming.x;
-          float duration = aTiming.y;
-          float bloomDelay = aTiming.z;
-
-          // 1. Phase 1: Assembly into Closed Rosebud
-          float flightClass = aTiming.w;
-          float rawLand = clamp((uTime - delay) / duration, 0.0, 1.0);
-          // Sides snap in fast (ease-out). Front phrases travel at a
-          // steady readable pace and blend in (ease-in-out).
-          float landEase = flightClass > 0.5
-            ? easeInOutCubic(rawLand)
-            : easeOutCubic(rawLand);
-
-          // 2. Phase 2: Staggered Rose Unfurl (outer petals peel open first, inner spiral heart stays sculpted)
-          float bloomProgress = clamp((uTime - uBloomStart - bloomDelay) / (uBloomDuration - bloomDelay * 0.5), 0.0, 1.0);
-          float bloomEase = easeInOutCubic(bloomProgress);
-
-          // Target position & tangent quaternion interpolate from Closed Rosebud -> Classic Open Rose
-          vec3 surfacePos = mix(aBudPos, aOpenPos, bloomEase);
-          vec4 surfaceQuat = normalize(mix(aBudQuat, aOpenQuat, bloomEase));
-
-          // Flight trajectory from scattered dark space to bud
-          vec3 worldCenter = mix(aStartPos, surfacePos, landEase);
-
-          // Gentle horizontal ember-like drift while flying in
-          float flightFactor = (1.0 - landEase) * sin(rawLand * 3.14159265)
-            * (flightClass > 0.5 ? 0.30 : 1.0); // front phrases drift calmly, stay readable
-          float swirlA = (1.0 - landEase) * 2.4 + delay * 1.9;
-          worldCenter.x += cos(swirlA) * flightFactor * 0.42;
-          worldCenter.z += sin(swirlA) * flightFactor * 0.28;
-
-          float alpha = aStyle.z * smoothstep(0.0, flightClass > 0.5 ? 0.07 : 0.18, rawLand);
-
-          // Compute local vertex offset:
-          // While flying -> camera-facing billboard; as it lands -> smoothly slerp to lie TANGENT on 3D petal surface
-          // Front phrases fly bigger so the words read; hero front biggest.
-          // The boost melts away in the last stretch as they settle in.
-          float sizeBoost = flightClass > 1.5 ? 0.80 : (flightClass > 0.5 ? 0.34 : 0.0);
-          float boostHold = 1.0 - smoothstep(0.68, 1.0, rawLand);
-          float flightScale = aStyle.x * (1.0 + sizeBoost * boostHold);
-          vec3 scaledLocal = vec3(position.x * flightScale, position.y * flightScale, 0.0);
-
-          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-          vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-          vec3 billboardOffset = camRight * scaledLocal.x + camUp * scaledLocal.y;
-
-          vec3 tangentOffset = applyQuat(surfaceQuat, scaledLocal);
-          vec3 surfNormal = applyQuat(surfaceQuat, vec3(0.0, 0.0, 1.0));
-
-          // Front phrases stay camera-facing billboards almost the whole
-          // trip, only turning tangent to the petal at the very end.
-          float orientStart = flightClass > 1.5 ? 0.86 : (flightClass > 0.5 ? 0.80 : 0.55);
-          float orientBlend = smoothstep(orientStart, 1.0, landEase);
-          vec3 finalOffset = mix(billboardOffset, tangentOffset, orientBlend);
-
-          vec3 worldPos = worldCenter + finalOffset;
-          vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
-
-          // Fresnel / grazing rim glow so curved overlapping petal edges shine like light
-          vec3 viewDir = normalize(cameraPosition - worldCenter);
-          float fresnel = pow(1.0 - abs(dot(normalize(surfNormal), viewDir)), 2.2);
-          float flightGlow = (1.0 - landEase) * 0.45;
-          vGlow = aStyle.w + fresnel * 0.42 * orientBlend + flightGlow;
-
-          // Soft irregular edge fade: while a phrase is still flying, fade
-          // it out well before it reaches any canvas edge, so nothing is
-          // ever cut mid-word and no boundary shape (square or oval) reads.
-          // The fade releases as the phrase lands, so the finished rose is
-          // unaffected.
-          vec4 centerClip = projectionMatrix * viewMatrix * vec4(worldCenter, 1.0);
-          vec2 ndc = centerClip.xy / max(centerClip.w, 0.0001);
-          // Per-phrase ragged threshold (hashed from its delay) so the fade
-          // boundary is irregular noise, never a readable oval or square.
-          float hash = fract(sin(delay * 127.1 + aStyle.y * 311.7) * 43758.5453);
-          float ax = 0.86 + hash * 0.22;
-          float ay = 0.86 + fract(hash * 7.31) * 0.22;
-          float ellipseR = length(vec2(ndc.x / ax, ndc.y / ay));
-          float edgeFade = 1.0 - smoothstep(0.45 + hash * 0.16, 0.92, ellipseR);
-          float flying = 1.0 - smoothstep(0.55, 1.0, landEase);
-          alpha *= mix(1.0, edgeFade, flying);
-
-          // Darker ink while traveling so front phrases stand out on white,
-          // easing back to petal shading as they land.
-          float inkBoost = (flightClass > 1.5 ? 0.45 : (flightClass > 0.5 ? 0.26 : 0.0))
-            * (1.0 - landEase);
-          vColor = mix(aColor, vec3(0.015, 0.02, 0.03), inkBoost);
-          vAlpha = alpha;
-
-          gl_Position = projectionMatrix * mvPosition;
-        }
-      `;
-
-      const fragmentShader = /* glsl */ `
-        uniform sampler2D uMap;
-
-        varying vec2 vUv;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vGlow;
-
-        void main() {
-          vec4 tex = texture2D(uMap, vUv);
-          float outAlpha = tex.a * vAlpha;
-          // Crisp alpha cutoff with depthWrite so front rose petals truly occlude back petals
-          if (outAlpha < 0.03) discard;
-
-          // No glow boost on white: ink stays ink
-          vec3 col = vColor;
-          gl_FragColor = vec4(col * tex.rgb, outAlpha);
-        }
-      `;
-
-      /* =========================================================================
-         6. SCENE, CAMERA, RENDERER & POST-PROCESSING (WITH CLEAN FALLBACK)
-         ========================================================================= */
-      const scene = new THREE.Scene();
-      scene.background = null; // transparent: the white page shows through, no panel
-
-      function containerSize() {
-        // Match the oversized canvas CSS (118% x 110% desktop, 112% x 116%
-        // mobile) so the drawing buffer covers the full bleed area.
-        const mobile = window.innerWidth <= 700;
-        const sx = mobile ? 1.12 : 1.18;
-        const sy = mobile ? 1.16 : 1.10;
-        return {
-          w: Math.max(50, (container.clientWidth || 500) * sx),
-          h: Math.max(50, (container.clientHeight || 640) * sy),
-        };
-      }
-      const camera = new THREE.PerspectiveCamera(42, 500 / 640, 0.05, 80);
-
-      const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
+  /* CLOCK ART — builds itself, spins out of control, cracks into living pieces. */
+  (function () {
+    const cv = document.getElementById('clock-canvas');
+    if (!cv) return;
+    let g = cv.getContext('2d');
+    const buf = document.createElement('canvas'), bg = buf.getContext('2d');
+    const PI = Math.PI, TAU = PI * 2, R = 200, INK = '#141210';
+    const WILD = 8.2, CRACK = 13.1, BREAK = 13.85;
+    const PULSES = [10.5, 11.35, 12, 12.5, 12.9, 13.25, 13.55];
+    const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    const spring = a => a <= 0 ? 0 : 1 - Math.exp(-a * 6) * Math.cos(a * 11);
+    let W, H, D, K, start = null, raf;
+
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const IX = 24, IY = -20, N = 8;
+    const cracks = [...Array(N)].map((_, i) => {
+      const a = i / N * TAU + (rnd() - .5) * .4 + .25;
+      return [...Array(13)].map((_, j) => {
+        const d = j * 25, o = j ? (rnd() - .5) * 22 : 0;
+        return [IX + Math.cos(a) * d - Math.sin(a) * o, IY + Math.sin(a) * d + Math.cos(a) * o];
       });
-      renderer.setClearColor(0x000000, 0);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      container.appendChild(renderer.domElement);
+    });
 
-      function fitRenderer() {
-        const s = containerSize();
-        camera.aspect = s.w / s.h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(s.w, s.h, false); // CSS owns display size (oversized canvas)
+    function size() {
+      D = Math.min(devicePixelRatio || 1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = buf.width = Math.max(1, W * D);
+      cv.height = buf.height = Math.max(1, H * D);
+      K = Math.min(W, H) / (R * 2.8);
+    }
+    function path(pts) { g.beginPath(); pts.forEach(p => g.lineTo(p[0], p[1])); }
+    function stroke(pts, w, a) { g.lineWidth = w; g.globalAlpha = a; path(pts); g.stroke(); }
+    function ring(r, w, a, from, sweep, wob = 0, x = 0) {
+      if (sweep <= 0) return;
+      const pts = [];
+      for (let i = 0; i <= 120; i++) {
+        const q = from + sweep * i / 120;
+        const rr = r + (Math.sin(q * 7 + x * 38) * 5 + Math.sin(q * 13 - x * 53) * 3) * wob;
+        pts.push([Math.cos(q) * rr, Math.sin(q) * rr]);
       }
-      fitRenderer();
+      stroke(pts, w, a);
+    }
+    const polar = (a, r) => [Math.sin(a) * r, -Math.cos(a) * r];
+    function angle(x, base, dir, k) {
+      const d = Math.max(0, x - WILD);
+      return x * base + dir * k * d * d * d + Math.sin(d * 9) * d * .12;
+    }
 
-      function renderScene() { renderer.render(scene, camera); }
+    const F = R + 20, RIM = R + 13, GOLD = '#b98a1e', RED = '#b5241c';
+    const face = document.createElement('canvas'); let faceK = 0;
+    const HANDS = [[.09,-1,.3,104,9,3.8,-1.05,INK],[.5,1,.55,158,6,4.2,1.05,INK],[0,1,1.2,172,2.6,4.6,0,RED]];
+    function handAngle(h, x) {
+      const q = x * 2, beat = (Math.floor(q) + spring((q - Math.floor(q)) * .9)) * TAU / 60;
+      return angle(x, h[0], h[1], h[2]) + (h[6] || beat);
+    }
+    function hand(len, w, col) {
+      g.fillStyle = g.strokeStyle = col;
+      path([[0,28],[w*.6,0],[w*.2,-len*.72],[0,-len],[-w*.2,-len*.72],[-w*.6,0]]); g.fill();
+      g.lineWidth = Math.max(1, w * .28);
+      g.beginPath(); g.arc(0, -len * .72, w * .7 + 3, 0, TAU); g.stroke();
+    }
 
-      /* =========================================================================
-         7. BUILD INSTANCED ROSE MESH
-         ========================================================================= */
-      const phraseAtlas = createPhraseAtlas();
-      phraseAtlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-
-      const roseData = buildRoseInstances(TARGET_COUNT);
-
-      const basePlane = new THREE.PlaneGeometry(1.0, 0.17);
-      const instancedGeo = new THREE.InstancedBufferGeometry();
-      instancedGeo.index = basePlane.index;
-      instancedGeo.attributes.position = basePlane.attributes.position;
-      instancedGeo.attributes.uv = basePlane.attributes.uv;
-      instancedGeo.instanceCount = TARGET_COUNT;
-
-      instancedGeo.setAttribute('aStartPos', new THREE.InstancedBufferAttribute(roseData.startPos, 3));
-      instancedGeo.setAttribute('aBudPos', new THREE.InstancedBufferAttribute(roseData.budPos, 3));
-      instancedGeo.setAttribute('aOpenPos', new THREE.InstancedBufferAttribute(roseData.openPos, 3));
-      instancedGeo.setAttribute('aBudQuat', new THREE.InstancedBufferAttribute(roseData.budQuat, 4));
-      instancedGeo.setAttribute('aOpenQuat', new THREE.InstancedBufferAttribute(roseData.openQuat, 4));
-      instancedGeo.setAttribute('aTiming', new THREE.InstancedBufferAttribute(roseData.timing, 4));
-      instancedGeo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(roseData.style, 4));
-      instancedGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(roseData.colors, 3));
-
-      const uniforms = {
-        uTime: { value: 0.0 },
-        uBloomStart: { value: BLOOM_START },
-        uBloomDuration: { value: BLOOM_DURATION },
-        uMap: { value: phraseAtlas },
-      };
-
-      const material = new THREE.ShaderMaterial({
-        uniforms,
-        vertexShader,
-        fragmentShader,
-        transparent: true,
-        depthWrite: true,
-        depthTest: true,
-        side: THREE.DoubleSide,
-        blending: THREE.NormalBlending,
+    function clock(t, c, hands = true) {
+      const x = Math.min(t, BREAK);
+      const breath = 1 + Math.sin(x * 1.5) * .008 * sm((t - 4.5) / 1.5);
+      g.save(); g.scale(breath, breath);
+      g.strokeStyle = g.fillStyle = INK; g.lineCap = g.lineJoin = 'round';
+      const rim = sm((t - .5) / 2.6), inner = sm((t - 1.8) / 2.4);
+      [-1, 1].forEach(s => {
+        ring(R, 3.6, .9, -PI / 2, s * PI * rim, c, x);
+        ring(R + 11, .9, .55, -PI / 2, s * PI * sm((t - .9) / 2.8), c * 1.6, x + 1);
+        ring(R - 34, .8, .45, PI / 2, s * PI * inner, c, x + 2);
+        ring(R * .64, 1, .4, -PI / 2, s * PI * sm((t - 2.4) / 2.2), c, x + 3);
       });
-
-      const roseMesh = new THREE.Mesh(instancedGeo, material);
-      roseMesh.frustumCulled = false;
-      scene.add(roseMesh);
-
-      /* =========================================================================
-         8. CAMERA CHOREOGRAPHY (CLOSE BUD -> ELEVATED 3/4 HERO ROSE ~40° ELEV)
-         ========================================================================= */
-      // Phase 1 (0 -> 4.6s): Assembly; slow front phrases stay legible as they come in
-      const CAM_P0 = new THREE.Vector3(0.30, 1.30, 4.60);
-      const CAM_P1 = new THREE.Vector3(0.90, 1.55, 6.10);
-      // Phase 2 (4.75 -> 7.4s): Quicker unfurl, pulls back to elevated ~40° hero angle
-      const CAM_P2 = new THREE.Vector3(1.65, 1.95, 7.90); // pulled back + lower: full stem fits, bloom still reads in 3/4
-
-      const LOOK_P0 = new THREE.Vector3(0.0, 0.95, 0.0);
-      const LOOK_P1 = new THREE.Vector3(0.0, 0.25, 0.0);
-      const LOOK_P2 = new THREE.Vector3(0.0, -0.55, 0.0); // center of bloom-to-stem span
-
-      const _camPos = new THREE.Vector3();
-      const _camLook = new THREE.Vector3();
-
-      function easeInOutCubic(t) {
-        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      for (let n = 1; n < 4 && c; n++) {
+        g.save(); g.translate(Math.sin(x * 61 + n * 2) * 22 * c, Math.cos(x * 71 + n * 3) * 18 * c);
+        ring(R, 1, .22 * c, 0, TAU, c, x + n); g.restore();
       }
-
-      // Mobile slot is wide and short (30vh), so the desktop framing clips
-      // the top of the bloom. On mobile only, pull the camera back from the
-      // look point and aim slightly higher (rose sits lower in frame) so the
-      // whole flower fits with margin. Desktop framing is untouched.
-      function applyMobileFraming() {
-        if (window.innerWidth > 700) return;
-        _camLook.y += 0.05;
-        camera.position.sub(_camLook).multiplyScalar(1.42).add(_camLook);
+      const turn = angle(x, .07, -1, .03);
+      for (let i = 0; i < 12; i++) {
+        const grow = sm((t - 2.6 - i * .14) / 1.6); if (!grow) continue;
+        const a = i / 12 * TAU + turn;
+        g.save(); g.translate(Math.cos(a) * R * .31, Math.sin(a) * R * .31);
+        ring(R * .31, .7, .24, a + PI, TAU * grow, c * .7, x + i); g.restore();
       }
-
-      function updateCamera(elapsed) {
-        if (elapsed <= PHASE1_END) {
-          const t = easeInOutCubic(Math.min(1.0, elapsed / PHASE1_END));
-          _camPos.lerpVectors(CAM_P0, CAM_P1, t);
-          _camLook.lerpVectors(LOOK_P0, LOOK_P1, t);
-          camera.position.copy(_camPos);
-          applyMobileFraming();
-          camera.lookAt(_camLook);
-        } else {
-          const tRaw = Math.min(1.0, (elapsed - BLOOM_START) / BLOOM_DURATION);
-          const t = easeInOutCubic(tRaw);
-          _camPos.lerpVectors(CAM_P1, CAM_P2, t);
-
-          // Subtle graceful orbital sweep as the rose opens
-          const arc = Math.sin(t * Math.PI) * 0.22;
-          const cosA = Math.cos(arc);
-          const sinA = Math.sin(arc);
-          const rx = _camPos.x * cosA - _camPos.z * sinA;
-          const rz = _camPos.x * sinA + _camPos.z * cosA;
-          camera.position.set(rx, _camPos.y, rz);
-
-          _camLook.lerpVectors(LOOK_P1, LOOK_P2, t);
-          applyMobileFraming();
-          camera.lookAt(_camLook);
+      for (let i = 0; i < 60; i++) {
+        const s = spring(t - 1.2 - i * .045); if (!s) continue;
+        const major = i % 5 === 0, a = i / 60 * TAU + Math.sin(x * 23 + i) * .07 * c;
+        const out = R - 9 + (1 - s) * 45 + Math.sin(x * 29 + i * 2.4) * 13 * c * c;
+        stroke([polar(a, out - (major ? 20 : 8)), polar(a, out)], major ? 3.2 : 1, Math.min(1, s) * .85);
+      }
+      const counter = -angle(x, .11, 1, .08);
+      for (let i = 0; i < 120 * inner; i++) {
+        const a = i / 120 * TAU + counter;
+        stroke([polar(a, R - 34), polar(a, R - 34 - (i % 10 ? 4 : 10))], .7, .45);
+      }
+      const trail = 1 - sm((t - BREAK) / .15), speed = sm((x - WILD - .5) / 2);
+      HANDS.forEach(h => {
+        const len = h[3], w = h[4], born = h[5], col = h[7], grow = spring(t - born);
+        if (!grow || !hands) return;
+        g.strokeStyle = col;
+        for (let j = 13; j && speed * trail; j--) {
+          const a = handAngle(h, x - j * .01 * trail);
+          stroke([polar(a, -22 * grow), polar(a, len * grow)], w * .7, .26 * (1 - j / 14) * speed * trail);
         }
+        g.save(); g.globalAlpha = .96; g.rotate(handAngle(h, x)); g.scale(grow, grow); hand(len, w, col); g.restore();
+      });
+      g.globalAlpha = 1;
+      g.beginPath(); g.arc(0, 0, 9 * spring(t - .1), 0, TAU); g.fill();
+      g.restore();
+    }
+
+    function mid(a, b, j) { return [(a[j][0] + b[j][0]) / 2 + 9, (a[j][1] + b[j][1]) / 2 - 7]; }
+    function fracture(i, p) {
+      if (p <= 0) return;
+      const line = cracks[i], next = cracks[(i + 1) % N], n = Math.floor(p * 12);
+      g.save(); g.beginPath(); g.arc(0, 0, R + 13, 0, TAU); g.clip(); g.strokeStyle = INK;
+      for (let j = 0; j < n; j++) stroke([line[j], line[j + 1]], Math.max(.8, 4.2 - j * .35), .95);
+      const j = 4 + i % 3;
+      if (n > j) stroke([line[j], mid(line, next, j), next[j]], 1.2, .8);
+      g.restore();
+    }
+    function trim(line) {
+      const out = [line[0]];
+      for (let i = 1; i < line.length; i++) {
+        const p = line[i - 1], q = line[i], a = Math.hypot(...p), b = Math.hypot(...q);
+        if (b < RIM) out.push(q);
+        else { const k = (RIM - a) / (b - a); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); break; }
       }
+      return out;
+    }
+    const SHARDS = [];
+    cracks.forEach((c, i) => {
+      const L = trim(c), M = trim(cracks[(i + 1) % N]);
+      const j = Math.min(4 + i % 3, L.length - 2, M.length - 2), m = mid(L, M, j);
+      const e = L[L.length - 1], f = M[M.length - 1], a0 = Math.atan2(e[1], e[0]);
+      const sweep = (Math.atan2(f[1], f[0]) - a0 + TAU) % TAU;
+      const arc = [...Array(9)].map((_, k) => [Math.cos(a0 + sweep * k / 8) * RIM, Math.sin(a0 + sweep * k / 8) * RIM]);
+      [[...L.slice(0, j + 1), m, ...M.slice(1, j + 1).reverse()],
+       [...L.slice(j), ...arc, ...M.slice(j).reverse(), m]].forEach((pts, outer) => {
+        const cx = pts.reduce((v, p) => v + p[0], 0) / pts.length;
+        const cy = pts.reduce((v, p) => v + p[1], 0) / pts.length;
+        const d = Math.hypot(cx - IX, cy - IY) || 1;
+        SHARDS.push({pts, cx, cy, dx:(cx-IX)/d, dy:(cy-IY)/d,
+          far: outer ? 26 + rnd() * 34 : 10 + rnd() * 20,
+          spin:(rnd()-.5)*.34, axis:rnd()*PI, tilt:.25+rnd()*.5, ph:rnd()*TAU});
+      });
+    });
+    const FLECKS = [...Array(110)].map((_, i) => ({a:rnd()*TAU, r:20+rnd()*120, v:40+rnd()*130, s:rnd(), gold:i%4===0}));
 
-      /* =========================================================================
-         9. ONE-SHOT ANIMATION LOOP (STOPS AT 7.4s, NO LOOP)
-         ========================================================================= */
-      const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let animStartTimestamp = null;
-      let finished = false;
-
-      function animate(timestamp) {
-        if (finished) return;
-        if (animStartTimestamp === null) animStartTimestamp = timestamp;
-        const elapsed = REDUCED_MOTION ? ANIM_END : (timestamp - animStartTimestamp) / 1000;
-        uniforms.uTime.value = Math.min(elapsed, ANIM_END);
-        updateCamera(Math.min(elapsed, ANIM_END));
-        renderScene();
-        if (elapsed >= ANIM_END) { finished = true; return; } // still forever, plays once
-        requestAnimationFrame(animate);
+    function gear(x, y, r, teeth, turn) {
+      g.save(); g.translate(x, y); g.rotate(turn);
+      g.strokeStyle = g.fillStyle = GOLD; g.globalAlpha = .95; g.lineJoin = 'round';
+      g.beginPath();
+      for (let i = 0; i < teeth * 4; i++) {
+        const a = i / (teeth * 4) * TAU, rr = i % 4 < 2 ? r + 7 : r;
+        g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
       }
-
-      /* =========================================================================
-         10. RESIZE HANDLER & START
-         ========================================================================= */
-      function onResize() {
-        fitRenderer();
-        if (finished) { updateCamera(ANIM_END); renderScene(); }
+      g.closePath(); g.lineWidth = 2.2; g.stroke();
+      g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r * .76, 0, TAU); g.stroke();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; stroke([[0,0],[Math.cos(a)*r*.76,Math.sin(a)*r*.76]], 3, .9); }
+      g.beginPath(); g.arc(0, 0, r * .14 + 2, 0, TAU); g.fill(); g.restore();
+    }
+    function renderFace() {
+      face.width = face.height = Math.ceil(F * 2 * K * D); faceK = K * D;
+      const old = g; g = face.getContext('2d');
+      g.setTransform(faceK, 0, 0, faceK, F * faceK, F * faceK);
+      clock(BREAK, 0, false); g = old;
+    }
+    function broken(t) {
+      if (faceK !== K * D) renderFace();
+      const a = t - BREAK, m = spring(a * .8), drift = m + sm(a / 7) * .3, live = sm(a / 1.6);
+      const q = a * 1.6, tick = (Math.floor(q) + spring((q % 1) * .8)) * .16;
+      gear(-42,34,72,24,tick); gear(66,-22,46,16,-tick*1.5);
+      gear(34,82,28,10,tick*2.4); gear(-48,-74,30,11,-tick*2);
+      SHARDS.forEach(p => {
+        g.save();
+        g.translate(p.cx + p.dx*p.far*drift + Math.sin(a*.6+p.ph)*5*live,
+                    p.cy + p.dy*p.far*drift + Math.cos(a*.47+p.ph)*7*live);
+        g.rotate(p.spin*drift + Math.sin(a*.35+p.ph)*.05*live);
+        g.rotate(p.axis); g.scale(Math.cos(p.tilt*live*(.65+.35*Math.sin(a*.5+p.ph))), 1); g.rotate(-p.axis);
+        g.translate(-p.cx, -p.cy);
+        const fill = (x,y,col) => { g.save(); g.translate(x*live,y*live); path(p.pts); g.fillStyle=col; g.fill(); g.restore(); };
+        g.globalAlpha = live;
+        fill(11,19,'rgba(70,48,20,.14)'); fill(3,5,'#bfae8d'); fill(0,0,'#faf6ec');
+        g.globalAlpha = 1;
+        g.save(); path(p.pts); g.clip(); g.drawImage(face,-F,-F,F*2,F*2); g.restore();
+        path(p.pts); g.closePath(); g.lineJoin='round';
+        g.strokeStyle=INK; g.lineWidth=1.1; g.globalAlpha=.8; g.stroke();
+        g.strokeStyle=GOLD; g.lineWidth=2.4; g.globalAlpha=sm((a-.7)/2.5); g.stroke();
+        g.setLineDash([26,360]); g.lineDashOffset=-a*70-p.ph*60;
+        g.strokeStyle='#f3d477'; g.lineWidth=2.8; g.stroke(); g.setLineDash([]);
+        g.restore();
+      });
+      const open = spring(a * .7); let prev = [IX, IY];
+      for (let i = 1; i <= 240; i++) {
+        const u = i / 240, an = u * TAU * (3.4 - 1.3 * open) + Math.sin(a * .4) * .3 + 1.6;
+        const r = u * (62 + 165 * open) + Math.sin(u * 24 - a * 3.2) * 7 * u * open;
+        const pt = [IX + Math.cos(an) * r, IY + Math.sin(an) * r];
+        g.strokeStyle = GOLD; stroke([prev, pt], 4.4 * (1-u) + .7, sm(a / .3)); prev = pt;
       }
-      window.addEventListener('resize', onResize);
-      if (window.ResizeObserver) new ResizeObserver(onResize).observe(container);
+      [[-112,96,-1.4],[118,58,1.1],[34,-128,.8]].forEach(([x,y,spin], i) => {
+        const h = HANDS[i]; g.save(); g.globalAlpha = 1;
+        g.translate(x*drift + Math.sin(a*.5+i*2)*11*live, y*drift + Math.cos(a*.4+i)*13*live);
+        g.rotate(handAngle(h, BREAK) + spin*drift + a*.09*(i%2?-1:1));
+        hand(h[3], h[4], h[7]); g.restore();
+      });
+      FLECKS.forEach((p, i) => {
+        const r = p.r + p.v * (1 - Math.exp(-a * 1.7)) + Math.min(a, 12) * 2 * p.s;
+        const an = p.a + a * .025 * (p.s - .5);
+        g.save();
+        g.translate(IX + Math.cos(an)*r + Math.sin(a*.7+i)*4, IY + Math.sin(an)*r + Math.cos(a*.6+i)*4);
+        g.rotate(i + a * (p.s - .5) * 1.4); g.globalAlpha = .3 + .6 * p.s;
+        g.fillStyle = p.gold ? GOLD : INK;
+        path([[-2-p.s*7,0],[1,-1-p.s*1.8],[3+p.s*3,1]]); g.fill(); g.restore();
+      });
+      g.globalAlpha = 1;
+      if (a < 1.3) { g.strokeStyle = GOLD; ring(30 + a * 520, 2, .5 * (1 - a / 1.3), 0, TAU); }
+    }
+    function ripple(t, c) {
+      bg.drawImage(cv, 0, 0); g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1;
+      const step = Math.ceil(4 * D);
+      for (let y = 0; y < cv.height; y += step) {
+        const d = Math.abs(y / D - H / 2);
+        let dx = Math.sin(y / D * .11 + t * 63) * 6 * c * c;
+        PULSES.forEach(s => {
+          const age = t - s; if (age < 0 || age > 1.1) return;
+          const q = (d - (R + age * 650) * K) / 34;
+          dx += Math.exp(-q*q) * Math.sin(d*.22+t*40) * (7+14*c) * (1-age/1.1);
+        });
+        g.drawImage(buf, 0, y, cv.width, step, dx*D, y, cv.width, step);
+      }
+    }
+    function frame(now) {
+      if (start === null) start = now;
+      const t = (now - start) / 1000;
+      g.setTransform(D,0,0,D,0,0); g.globalAlpha = 1; g.clearRect(0,0,W,H);
+      const c = t < BREAK ? Math.pow(sm((t - WILD - .4) / 4.6), 1.4) : 0;
+      const hit = t >= BREAK ? Math.exp(-(t-BREAK)*10) * Math.sin((t-BREAK)*80) * 14 : 0;
+      const qx = (Math.sin(t*71)+.6*Math.sin(t*133))*9*c + hit;
+      const qy = (Math.cos(t*89)+.5*Math.sin(t*151))*8*c;
+      g.save(); g.translate(W/2+qx,H/2+qy); g.rotate(Math.sin(t*53)*.025*c); g.scale(K,K); g.strokeStyle=INK;
+      if (t < BREAK) {
+        PULSES.forEach(s => { const age=t-s; if(age>0&&age<1.1) ring(R+age*650,1.4,.3*(1-age/1.1),0,TAU); });
+        clock(t,c);
+        for (let i=0;i<N;i++) fracture(i, sm((t-CRACK-(i%3)*.09)/.55));
+      } else broken(t);
+      g.restore();
+      if (c) ripple(t,c);
+      raf = requestAnimationFrame(frame);
+    }
+    function play() { cancelAnimationFrame(raf); start = null; raf = requestAnimationFrame(frame); }
+    addEventListener('resize', size);
+    cv.addEventListener('pointerdown', () => {
+      if (start !== null && performance.now() - start > (BREAK + 1.5) * 1000) play();
+    });
+    size(); play();
+  })();
 
-      updateCamera(0);
-      requestAnimationFrame(animate);
-    })();
 </script>
 </body>
 </html>
