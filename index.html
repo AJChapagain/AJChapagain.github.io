@@ -379,8 +379,8 @@
       cv.height = buf.height = Math.max(1, H * D);
       const slot = document.getElementById('right').getBoundingClientRect();
       CX = slot.left + slot.width / 2;
-      CY = slot.top + slot.height / 2;
-      K = W < 700 ? slot.width / 760 : Math.min(slot.width, slot.height, 620) / (R * 2.8);
+      CY = slot.top + slot.height * (W < 700 ? .44 : .5);
+      K = W < 700 ? slot.width / 1020 : Math.min(slot.width, slot.height, 620) / (R * 2.8);
       faceK = 0;
     }
     function path(pts) { g.beginPath(); pts.forEach(p => g.lineTo(p[0], p[1])); }
